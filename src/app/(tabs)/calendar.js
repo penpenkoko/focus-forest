@@ -3,9 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
-import { Card } from '../../components/ui';
+import { Card, ScreenHeader } from '../../components/ui';
 import { colors, CONTENT_MAX_WIDTH, fonts } from '../../lib/theme';
-import { dayKey, formatMinutes, totalsByDay } from '../../lib/stats';
+import { dayKey, hoursParts, totalsByDay } from '../../lib/stats';
 import { calendarLegend, dayIllustration, LEVEL_BG, monthGrid, WEEK_LABELS } from '../../lib/calendar';
 
 export default function CalendarScreen() {
@@ -42,9 +42,10 @@ export default function CalendarScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <ScreenHeader title="カレンダー" subtitle="がんばった日がひと目でわかる" />
       <View style={styles.summary}>
         <Summary label="今月のセット" value={`${monthSets}`} unit="セット" />
-        <Summary label="勉強時間" value={formatMinutes(monthMinutes)} />
+        <Summary label="勉強時間" value={hoursParts(monthMinutes).value} unit={hoursParts(monthMinutes).unit} />
         <Summary label="目標達成" value={`${goalDays}`} unit="日" />
       </View>
 
@@ -135,7 +136,7 @@ function Summary({ label, value, unit }) {
 
 const styles = StyleSheet.create({
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 32,
   },
   summary: {

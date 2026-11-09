@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
 import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { StudyProvider } from '../state/StudyContext';
+import Celebration from '../components/Celebration';
 import { colors } from '../lib/theme';
 
 export default function RootLayout() {
@@ -29,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="exam" options={{ presentation: 'modal', title: '試験日・目標日' }} />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal', title: '' }} />
       </Stack>
+      <Celebration />
     </StudyProvider>
   );
 }

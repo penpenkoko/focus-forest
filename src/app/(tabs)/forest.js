@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStudy } from '../../state/StudyContext';
-import { Card, ProgressBar } from '../../components/ui';
+import { Card, ProgressBar, ScreenHeader } from '../../components/ui';
 import TreeView from '../../components/TreeView';
 import ForestScene from '../../components/ForestScene';
 import { colors, fonts } from '../../lib/theme';
@@ -22,12 +22,15 @@ export default function ForestScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.titleRow}>
-        <Text style={styles.title}>🏞️ わたしの森</Text>
-        <Text style={styles.count}>
-          <Text style={styles.countNum}>{forest.length}</Text> 本
-        </Text>
-      </View>
+      <ScreenHeader
+        title="わたしの森"
+        subtitle="育てきった木がここに植えられます"
+        right={
+          <Text style={styles.count}>
+            <Text style={styles.countNum}>{forest.length}</Text> 本
+          </Text>
+        }
+      />
 
       <ForestScene forest={forest} />
 
@@ -65,19 +68,8 @@ export default function ForestScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 32,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
   },
   count: {
     fontSize: 14,

@@ -10,6 +10,7 @@ import { dayKey } from '../lib/stats';
 import { earnedBadgeIds } from '../lib/badges';
 import { randomBreakMessage } from '../lib/messages';
 import { syncWidget } from '../lib/widgetSync';
+import { getStage } from '../lib/treeStages';
 
 // アプリ全体のデータ。この形のまま端末に保存される
 const INITIAL = {
@@ -58,6 +59,8 @@ export function StudyProvider({ children }) {
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [newBadges, setNewBadges] = useState([]);
+  // お祝いカード { kind: 'stage' | 'forest' | 'badge', stage?, badges: [] }
+  const [celebration, setCelebration] = useState(null);
   const [breakMessage, setBreakMessage] = useState(randomBreakMessage);
 
   // ボタンの処理の中で、いつも最新のデータを読めるようにする
@@ -144,6 +147,7 @@ export function StudyProvider({ children }) {
     const prev = earnedBadgeIds(before);
     const added = earnedBadgeIds(after).filter((id) => !prev.includes(id));
     if (added.length) setNewBadges(added);
+    return added;
   };
 
   const actions = {
@@ -186,7 +190,11 @@ export function StudyProvider({ children }) {
         tree: { ...d.tree, water: Math.min(WATER_TO_COMPLETE, d.tree.water + 1) },
         timer: { mode, status: 'running', endAt, pausedRemaining: null, cycle },
       };
-      checkNewBadges(d, next);
+      const badges = checkNewBadges(d, next);
+      const before = getStage(d.tree.water, d.tree.type);
+      const after = getStage(next.tree.water, next.tree.type);
+      if (before.name !== after.name) setCelebration({ kind: 'stage', stage: after, badges });
+      else if (badges.length) setCelebration({ kind: 'badge', badges });
       setBreakMessage(randomBreakMessage());
       notifyAt(endAt, mode);
       vibrate('medium');
@@ -205,7 +213,8 @@ export function StudyProvider({ children }) {
         forest: [...d.forest, { id: newId(), type: d.tree.type, completedAt: Date.now() }],
         tree: { ...d.tree, water: 0 },
       };
-      checkNewBadges(d, next);
+      const badges = checkNewBadges(d, next);
+      setCelebration({ kind: 'forest', badges, count: next.forest.length });
       vibrate('success');
       setData(next);
     },
@@ -275,6 +284,10 @@ export function StudyProvider({ children }) {
     dismissNewBadges() {
       setNewBadges([]);
     },
+    dismissCelebration() {
+      setCelebration(null);
+      setNewBadges([]);
+    },
     setGuideDismissed(guideDismissed) {
       update(() => ({ guideDismissed }));
     },
@@ -292,6 +305,7 @@ export function StudyProvider({ children }) {
     totalSeconds: durationOf(timer.mode, settings),
     breakMessage,
     newBadges,
+    celebration,
     ...actions,
   };
 

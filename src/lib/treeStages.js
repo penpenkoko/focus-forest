@@ -17,7 +17,7 @@ export function getTreeType(id) {
 // emoji が null の段階は、木の種類ごとの絵文字を使う。
 // isSeed の段階は、アプリ内では SeedArt のイラストで表示する（emoji はウィジェット用）
 const STAGES = [
-  { minWater: 0, emoji: '🫘', name: '種', size: 64, isSeed: true },
+  { minWater: 0, emoji: '🫘', name: '種', size: 84, isSeed: true },
   { minWater: 1, emoji: '🌱', name: '芽ばえ', size: 60 },
   { minWater: 3, emoji: '🌿', name: '若葉', size: 72 },
   { minWater: 6, emoji: null, name: '若木', size: 84 },

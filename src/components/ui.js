@@ -1,6 +1,27 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, fonts } from '../lib/theme';
+
+// 各タブの上の大きな見出し（安全な余白込み）
+export function ScreenHeader({ title, subtitle, right }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.screenHeader, { paddingTop: insets.top + 10 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.screenTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle && (
+          <Text style={styles.screenSubtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      {right}
+    </View>
+  );
+}
 
 // 白い角丸の箱
 export function Card({ title, right, children, style }) {
@@ -65,7 +86,7 @@ export function Stepper({ value, onChange, min = 1, max = 99, step = 1, unit = '
     onChange(Math.min(max, Math.max(min, value + delta)));
   };
   return (
-    <View style={styles.stepper}>
+    <View style={[styles.stepper, locked && { opacity: 0.45 }]}>
       <Pressable onPress={() => change(-step)} style={styles.stepBtn} hitSlop={8}>
         <Ionicons name="remove" size={20} color={value <= min ? colors.faint : colors.text} />
       </Pressable>
@@ -119,15 +140,35 @@ export function PremiumTag() {
 }
 
 const styles = StyleSheet.create({
+  screenHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingBottom: 14,
+    gap: 12,
+  },
+  screenTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.text,
+    letterSpacing: 0.5,
+  },
+  screenSubtitle: {
+    fontSize: 13,
+    color: colors.sub,
+    fontWeight: '600',
+    marginTop: 2,
+  },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 22,
+    padding: 18,
     marginBottom: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    borderWidth: 1,
+    borderColor: '#F0EBE1',
+    shadowColor: '#5B4A2E',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
   cardHeader: {
     flexDirection: 'row',

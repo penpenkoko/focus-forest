@@ -11,6 +11,12 @@ export function BarChart({ days, goalMinutes }) {
     <View>
       <View style={[styles.chart, { height }]}>
         <View style={[styles.goalLine, { bottom: (goalMinutes / max) * height }]} />
+        {days.every((d) => d.minutes === 0) && (
+          <View style={styles.chartEmpty}>
+            <Text style={styles.chartEmptyEmoji}>📊</Text>
+            <Text style={styles.chartEmptyText}>1セット終えると、ここにグラフが出ます</Text>
+          </View>
+        )}
         {days.map((d, i) => (
           <View key={d.key} style={styles.barCol}>
             {!dense && d.minutes > 0 && <Text style={styles.barValue}>{d.minutes}</Text>}
@@ -49,7 +55,7 @@ export function BarChart({ days, goalMinutes }) {
 // 科目ごとの横棒。items = [{ id, name, color, minutes }]
 export function SubjectBars({ items }) {
   if (!items.length) {
-    return <Text style={styles.empty}>まだ記録がありません</Text>;
+    return <Text style={styles.empty}>📚 勉強すると、科目ごとの時間がここに出ます</Text>;
   }
   const total = items.reduce((sum, x) => sum + x.minutes, 0);
   return (
@@ -87,6 +93,20 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.faint,
+  },
+  chartEmpty: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  chartEmptyEmoji: {
+    fontSize: 30,
+    opacity: 0.5,
+  },
+  chartEmptyText: {
+    fontSize: 13,
+    color: colors.sub,
   },
   barCol: {
     flex: 1,

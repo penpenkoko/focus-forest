@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
-import { Card, Chip } from '../../components/ui';
+import { Card, Chip, ScreenHeader } from '../../components/ui';
 import { DailyGoalCard, ExamCard, WeeklyGoalCard } from '../../components/GoalCards';
 import { BarChart, SubjectBars } from '../../components/Charts';
 import { colors, fonts } from '../../lib/theme';
-import { currentStreak, formatMinutes, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
+import { currentStreak, formatHoursShort, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
 import { BADGES, earnedBadgeIds } from '../../lib/badges';
 
 export default function StatsScreen() {
@@ -26,15 +26,16 @@ export default function StatsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <ScreenHeader title="目標・記録" subtitle="目標の進み具合と、これまでの勉強" />
       <DailyGoalCard sessions={sessions} settings={settings} />
       <WeeklyGoalCard sessions={sessions} settings={settings} />
       <ExamCard exam={study.exam} sessions={sessions} />
 
       <View style={styles.tiles}>
-        <Tile emoji="⏱️" label="今日" value={formatMinutes(today.minutes)} />
+        <Tile emoji="⏱️" label="今日" value={formatHoursShort(today.minutes)} />
         <Tile emoji="🔥" label="連続" value={`${currentStreak(sessions)}日`} />
         <Tile emoji="🏅" label="最長連続" value={`${longestStreak(sessions)}日`} />
-        <Tile emoji="📚" label="合計" value={formatMinutes(totalMinutes)} />
+        <Tile emoji="📚" label="合計" value={formatHoursShort(totalMinutes)} />
       </View>
 
       <Card
@@ -100,7 +101,7 @@ function Tile({ emoji, label, value }) {
 
 const styles = StyleSheet.create({
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 32,
   },
   tiles: {

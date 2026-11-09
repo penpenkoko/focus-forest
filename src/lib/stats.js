@@ -94,6 +94,18 @@ export function minutesBySubject(sessions, subjects, sinceDays) {
     .sort((a, b) => b.minutes - a.minutes);
 }
 
+// 小さな枠用の短い表記（例：45分、2.5時間、14時間）
+export function formatHoursShort(min) {
+  const { value, unit } = hoursParts(min);
+  return `${value}${unit}`;
+}
+
+// 数字と単位を分けて返す（数字を大きく、単位を小さく表示するため）
+export function hoursParts(min) {
+  if (min < 60) return { value: `${min}`, unit: '分' };
+  return { value: `${Math.round((min / 60) * 10) / 10}`, unit: '時間' };
+}
+
 export function formatMinutes(min) {
   if (min < 60) return `${min}分`;
   const h = Math.floor(min / 60);

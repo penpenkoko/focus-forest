@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
-import { Card, Chip, PremiumTag, Row, Stepper } from '../../components/ui';
+import { Card, Chip, PremiumTag, Row, ScreenHeader, Stepper } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { FREE_SUBJECT_LIMIT, TIME_PRESETS } from '../../lib/config';
@@ -43,6 +43,7 @@ export default function SettingsScreen() {
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
+      <ScreenHeader title="設定" subtitle="目標・タイマー・科目などを変えられます" />
       {!premium && (
         <Pressable onPress={goPremium} style={styles.premiumBanner}>
           <Text style={styles.premiumEmoji}>🌸</Text>
@@ -210,7 +211,7 @@ function SubjectsCard() {
 
 const styles = StyleSheet.create({
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
     paddingBottom: 40,
   },
   premiumBanner: {

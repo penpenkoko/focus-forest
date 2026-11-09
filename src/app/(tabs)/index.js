@@ -10,9 +10,8 @@ import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors, fonts, MODES } from '../../lib/theme';
 import { WATER_TO_COMPLETE } from '../../lib/config';
 import { getNextStage, getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
-import { todayTotals } from '../../lib/stats';
+import { currentStreak, todayTotals } from '../../lib/stats';
 import { formatClock } from '../../lib/goals';
-import { BADGES } from '../../lib/badges';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -39,6 +38,7 @@ export default function TimerScreen() {
   const ringSize = Math.min(240, width - 120);
   const digitSize = Math.min(72, Math.floor((width - 80) / 3.4));
   const goalDone = today.sets >= settings.dailyGoal;
+  const streak = currentStreak(study.sessions);
 
   const giveWater = () => {
     treeRef.current?.playWater();
@@ -156,6 +156,11 @@ export default function TimerScreen() {
             {now.getMonth() + 1}月{now.getDate()}日（{WEEKDAYS[now.getDay()]}）
           </Text>
           <Text style={styles.title}>今日もコツコツ 🌱</Text>
+          {streak > 0 && (
+            <View style={styles.streak}>
+              <Text style={styles.streakText}>🔥 {streak}日連続で勉強中</Text>
+            </View>
+          )}
         </View>
         <View style={[styles.todayPill, goalDone && { backgroundColor: '#E5F5EC' }]}>
           <Text style={styles.todayLabel}>{goalDone ? '🎉 達成' : '🎯 今日'}</Text>
@@ -165,21 +170,6 @@ export default function TimerScreen() {
           </Text>
         </View>
       </View>
-
-      {study.newBadges.length > 0 && (
-        <Pressable onPress={study.dismissNewBadges} style={styles.badgeBanner}>
-          <Text style={styles.badgeBannerText}>
-            🏅 バッジ獲得！{' '}
-            {study.newBadges
-              .map((id) => {
-                const b = BADGES.find((x) => x.id === id);
-                return `${b.emoji}${b.name}`;
-              })
-              .join('、')}
-          </Text>
-          <Ionicons name="close" size={18} color="#7A5B00" />
-        </Pressable>
-      )}
 
       {!study.guideDismissed && <GuideCard />}
 
@@ -431,20 +421,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.faint,
   },
-  badgeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF1C7',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 12,
-    gap: 8,
+  streak: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFF0E0',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 6,
   },
-  badgeBannerText: {
-    flex: 1,
-    color: '#7A5B00',
+  streakText: {
+    fontSize: 12,
     fontWeight: '700',
-    fontSize: 14,
+    color: '#C25E12',
   },
   subjects: {
     gap: 8,
