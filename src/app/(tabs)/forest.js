@@ -2,7 +2,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStudy } from '../../state/StudyContext';
 import { Card, ProgressBar } from '../../components/ui';
 import TreeView from '../../components/TreeView';
-import { colors } from '../../lib/theme';
+import ForestScene from '../../components/ForestScene';
+import { colors, fonts } from '../../lib/theme';
 import { WATER_TO_COMPLETE } from '../../lib/config';
 import { getStage, getTreeType, TREE_TYPES } from '../../lib/treeStages';
 
@@ -17,13 +18,37 @@ export default function ForestScreen() {
   const counts = TREE_TYPES.map((t) => ({ ...t, count: forest.filter((f) => f.type === t.id).length })).filter(
     (t) => t.count > 0
   );
+  const latest = forest.at(-1);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Card title="🌱 いま育てている木">
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>🏞️ わたしの森</Text>
+        <Text style={styles.count}>
+          <Text style={styles.countNum}>{forest.length}</Text> 本
+        </Text>
+      </View>
+
+      <ForestScene forest={forest} />
+
+      {counts.length > 0 && (
+        <View style={styles.chips}>
+          {counts.map((t) => (
+            <View key={t.id} style={styles.chip}>
+              <Text style={styles.chipEmoji}>{t.emoji}</Text>
+              <Text style={styles.chipText}>
+                {t.name} × {t.count}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {latest && <Text style={styles.latest}>最後に植えた日：{shortDate(latest.completedAt)}</Text>}
+
+      <Card title="🌱 いま育てている木" style={{ marginTop: 16 }}>
         <View style={styles.current}>
-          <TreeView water={tree.water} type={tree.type} scale={0.8} />
-          <View style={{ flex: 1, gap: 6 }}>
+          <TreeView water={tree.water} type={tree.type} scale={0.7} />
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.currentType}>{getTreeType(tree.type).name}</Text>
             <Text style={styles.currentName}>{stage.name}</Text>
             <Text style={styles.sub}>
@@ -32,34 +57,7 @@ export default function ForestScreen() {
             <ProgressBar progress={tree.water / WATER_TO_COMPLETE} color={colors.water} />
           </View>
         </View>
-      </Card>
-
-      <Card title={`🏞️ わたしの森  ${forest.length}本`}>
-        {forest.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>まだ木がありません</Text>
-            <Text style={styles.empty}>20回水やりをすると</Text>
-            <Text style={styles.empty}>森に植えられます 🌳</Text>
-          </View>
-        ) : (
-          <>
-            <View style={styles.meadow}>
-              {forest.map((f) => (
-                <View key={f.id} style={styles.treeItem}>
-                  <Text style={styles.treeEmoji}>{getTreeType(f.type).emoji}</Text>
-                  <Text style={styles.treeDate}>{shortDate(f.completedAt)}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={styles.counts}>
-              {counts.map((t) => (
-                <Text key={t.id} style={styles.count}>
-                  {t.emoji} {t.name} × {t.count}
-                </Text>
-              ))}
-            </View>
-          </>
-        )}
+        <Text style={styles.hint}>{WATER_TO_COMPLETE}回水やりすると、森に植えられます</Text>
       </Card>
     </ScrollView>
   );
@@ -70,10 +68,59 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32,
   },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  count: {
+    fontSize: 14,
+    color: colors.sub,
+    fontWeight: '700',
+  },
+  countNum: {
+    fontFamily: fonts.number,
+    fontSize: 28,
+    color: colors.break,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  chipEmoji: {
+    fontSize: 16,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  latest: {
+    fontSize: 12,
+    color: colors.sub,
+    marginTop: 8,
+  },
   current: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
   },
   currentType: {
     fontSize: 12,
@@ -86,52 +133,13 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   sub: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.water,
-    fontWeight: '600',
-  },
-  emptyBox: {
-    alignItems: 'center',
-    paddingVertical: 12,
-    gap: 2,
-  },
-  emptyTitle: {
-    fontSize: 16,
     fontWeight: '700',
-    color: colors.text,
-    marginBottom: 4,
   },
-  empty: {
-    fontSize: 14,
+  hint: {
+    fontSize: 12,
     color: colors.sub,
-  },
-  meadow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: '#E6F2DC',
-    borderRadius: 14,
-    padding: 8,
-  },
-  treeItem: {
-    width: '20%',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  treeEmoji: {
-    fontSize: 34,
-  },
-  treeDate: {
-    fontSize: 10,
-    color: '#5E7A4E',
-  },
-  counts: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 12,
-  },
-  count: {
-    fontSize: 14,
-    color: colors.text,
+    marginTop: 10,
   },
 });
