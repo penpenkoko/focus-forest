@@ -67,9 +67,12 @@ export default function TimerScreen() {
   else if (paused) message = '「再開」で続きから始まります';
   else message = 'スタートを押して集中しよう ✏️';
 
-  // 長い休憩までのセット（●●○○）
-  const cycleSize = settings.setsBeforeLongBreak;
-  const cycleDone = timer.mode === 'longBreak' ? cycleSize : timer.cycle % cycleSize;
+  // 長い休憩まであと何セットか（集中中はいまのセットもふくめて数える）
+  const setsLeft = settings.setsBeforeLongBreak - (timer.cycle % settings.setsBeforeLongBreak);
+  let cycleText = null;
+  if (timer.mode !== 'longBreak') {
+    cycleText = setsLeft === 1 && isWork ? '次は長い休憩 ☕' : `あと${setsLeft}セットで長い休憩`;
+  }
 
   const now = new Date();
 
@@ -130,14 +133,11 @@ export default function TimerScreen() {
               {mode.icon} {mode.label}
             </Text>
           </View>
-          <View style={styles.cycle}>
-            {Array.from({ length: cycleSize }, (_, i) => (
-              <View
-                key={i}
-                style={[styles.cycleDot, { borderColor: mode.color }, i < cycleDone && { backgroundColor: mode.color }]}
-              />
-            ))}
-          </View>
+          {cycleText && (
+            <Text style={styles.cycleText} numberOfLines={1}>
+              {cycleText}
+            </Text>
+          )}
         </View>
 
         <View style={styles.ringWrap}>
@@ -429,15 +429,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 14,
   },
-  cycle: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  cycleDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
+  cycleText: {
+    flexShrink: 1,
+    marginLeft: 8,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.sub,
   },
   ringWrap: {
     alignItems: 'center',
