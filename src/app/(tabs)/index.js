@@ -36,8 +36,7 @@ export default function TimerScreen() {
   const canChangeSubject = isWork && timer.status === 'idle';
   const progress = needsWater ? 1 : 1 - remaining / totalSeconds;
   const ringSize = Math.min(240, width - 120);
-  // 「00:00」が画面の幅に収まる大きさ（4文字 × 0.7 + コロン 0.36）
-  const digitSize = Math.min(72, Math.floor((width - 80) / 3.16));
+  const digitSize = Math.min(72, Math.floor((width - 80) / 3.4));
   const goalDone = today.sets >= settings.dailyGoal;
 
   const giveWater = () => {
@@ -206,19 +205,19 @@ export default function TimerScreen() {
   );
 }
 
-// 「12:34」を1文字ずつ同じ幅で並べる（数字が変わっても位置がぶれない）
+// 残り時間「12:34」。1つの文字列で表示し、幅が足りなければ自動で縮める（見切れ防止）
 function TimeDigits({ seconds, color, size }) {
   const m = String(Math.floor(seconds / 60)).padStart(2, '0');
   const s = String(seconds % 60).padStart(2, '0');
   return (
-    <View style={styles.digits}>
-      {`${m}:${s}`.split('').map((ch, i) => (
-        // 文字の幅に余裕を持たせ、行の高さは字体の自然な高さにまかせる（切れないように）
-        <View key={i} style={{ width: ch === ':' ? size * 0.36 : size * 0.7, alignItems: 'center' }}>
-          <Text style={[styles.digit, { color, fontSize: size }]}>{ch}</Text>
-        </View>
-      ))}
-    </View>
+    <Text
+      style={[styles.time, { color, fontSize: size }]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+    >
+      {`${m}:${s}`}
+    </Text>
   );
 }
 
@@ -451,15 +450,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingTop: 8,
   },
-  digits: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 12,
-  },
-  digit: {
+  time: {
+    alignSelf: 'stretch',
     fontFamily: fonts.number,
+    fontVariant: ['tabular-nums'],
     textAlign: 'center',
-    paddingVertical: 2,
+    letterSpacing: 1,
+    // 字体の上下・左右のはみ出しで切れないよう、内側に余白をとる
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 2,
+    marginTop: 8,
   },
   timeSub: {
     textAlign: 'center',
