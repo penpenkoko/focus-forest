@@ -148,8 +148,8 @@ const StudyWidget = (props, environment) => {
 };
 
 export default createWidget('StudyWidget', StudyWidget, {
-  stageEmoji: '🌰',
-  stageName: 'たね',
+  stageEmoji: '🫘',
+  stageName: '種',
   water: 0,
   todaySets: 0,
   dailyGoal: 4,

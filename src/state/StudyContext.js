@@ -24,6 +24,7 @@ const INITIAL = {
   todos: [], // 今日やること [{ id, text, done }]
   notes: {}, // 日ごとのメモ { 'YYYY-MM-DD': 'テキスト' }
   exam: null, // 試験・目標日 { name, date, targetHours, startDate }
+  guideDismissed: false, // 「使い方」を閉じたか
 };
 
 function mergeSaved(saved) {
@@ -273,6 +274,9 @@ export function StudyProvider({ children }) {
     },
     dismissNewBadges() {
       setNewBadges([]);
+    },
+    setGuideDismissed(guideDismissed) {
+      update(() => ({ guideDismissed }));
     },
     resetAll() {
       cancelTimerEnd();

@@ -8,7 +8,7 @@ import { Button, Card, Chip, ProgressBar } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors, MODES } from '../../lib/theme';
 import { WATER_TO_COMPLETE } from '../../lib/config';
-import { getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
+import { getNextStage, getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
 import { todayTotals } from '../../lib/stats';
 import { BADGES } from '../../lib/badges';
 
@@ -27,6 +27,7 @@ export default function TimerScreen() {
   const today = todayTotals(study.sessions);
   const stage = getStage(tree.water, tree.type);
   const untilNext = waterUntilNextStage(tree.water);
+  const nextStage = getNextStage(tree.water, tree.type);
   const treeComplete = isTreeComplete(tree.water);
   const isWork = timer.mode === 'work';
   const canChangeSubject = isWork && timer.status === 'idle';
@@ -42,7 +43,8 @@ export default function TimerScreen() {
   else if (!isWork) message = study.breakMessage;
   else if (treeComplete) message = '木が育ちきりました！森に植えよう 🌳';
   else if (timer.status === 'running') message = '集中しよう。スマホはふせておこう 📵';
-  else message = `あと ${untilNext} 回の水やりで次の姿に成長します`;
+  else if (timer.status === 'paused') message = '一時停止中。「再開」で続きから始まります';
+  else message = '「スタート」を押して集中しよう ✏️';
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
@@ -57,6 +59,25 @@ export default function TimerScreen() {
           </Text>
           <Ionicons name="close" size={18} color="#7A5B00" />
         </Pressable>
+      )}
+
+      {!study.guideDismissed && (
+        <Card title="🔰 使い方">
+          {[
+            '上で勉強する科目を選ぶ',
+            `「スタート」で${settings.workMinutes}分集中する`,
+            '時間になったら「水やり」→ 木が育つ',
+            `${WATER_TO_COMPLETE}回水やりすると大樹に。森に植えよう`,
+          ].map((t, i) => (
+            <View key={t} style={styles.guideRow}>
+              <Text style={styles.guideNum}>{i + 1}</Text>
+              <Text style={styles.guideText}>{t}</Text>
+            </View>
+          ))}
+          <View style={{ marginTop: 12 }}>
+            <Button label="わかった" size="small" color={colors.break} onPress={() => study.setGuideDismissed(true)} />
+          </View>
+        </Card>
       )}
 
       <View style={styles.topRow}>
@@ -89,13 +110,23 @@ export default function TimerScreen() {
         </ProgressRing>
       </View>
 
-      <View style={styles.stageRow}>
-        <Text style={styles.stageName}>{stage.name}</Text>
+      <View style={styles.stageCard}>
+        <View style={styles.stageRow}>
+          <Text style={styles.stageName}>{stage.name}</Text>
+          {nextStage ? (
+            <Text style={styles.nextStage}>
+              次は {nextStage.emoji} {nextStage.name}
+              <Text style={styles.nextCount}>あと{untilNext}回</Text>
+            </Text>
+          ) : (
+            <Text style={styles.nextStage}>🎉 育ちきりました</Text>
+          )}
+        </View>
+        <ProgressBar progress={tree.water / WATER_TO_COMPLETE} color={colors.water} height={10} />
         <Text style={styles.stageCount}>
-          💧 {tree.water} / {WATER_TO_COMPLETE}
+          💧 水やり {tree.water} / {WATER_TO_COMPLETE} 回（{WATER_TO_COMPLETE}回で大樹に）
         </Text>
       </View>
-      <ProgressBar progress={tree.water / WATER_TO_COMPLETE} color={colors.water} height={8} />
 
       <Text style={styles.message}>{message}</Text>
 
@@ -105,7 +136,7 @@ export default function TimerScreen() {
         )}
 
         {timer.status !== 'needsWater' && treeComplete && isWork && (
-          <Button label="森に植えて、新しいたねをまく" icon="leaf" color={colors.break} onPress={study.plantTree} />
+          <Button label="森に植えて、新しい種をまく" icon="leaf" color={colors.break} onPress={study.plantTree} />
         )}
 
         {timer.status === 'running' && (
@@ -260,22 +291,59 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     marginTop: 4,
   },
+  stageCard: {
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 8,
+  },
   stageRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginTop: 8,
-    marginBottom: 6,
+    marginBottom: 10,
   },
   stageName: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
     color: colors.text,
   },
-  stageCount: {
+  nextStage: {
     fontSize: 14,
+    color: colors.sub,
+    fontWeight: '600',
+  },
+  nextCount: {
     color: colors.water,
-    fontWeight: '700',
+    fontWeight: '800',
+  },
+  stageCount: {
+    fontSize: 13,
+    color: colors.sub,
+    marginTop: 8,
+  },
+  guideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 5,
+  },
+  guideNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.break,
+    color: '#fff',
+    fontWeight: '800',
+    textAlign: 'center',
+    lineHeight: 24,
+    fontSize: 13,
+  },
+  guideText: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.text,
   },
   message: {
     textAlign: 'center',

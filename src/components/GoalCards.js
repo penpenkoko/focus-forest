@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Card, ProgressBar } from './ui';
+import SeedArt from './SeedArt';
 import { colors, font } from '../lib/theme';
 import { dailyGoalStatus, examStatus, formatClock, weeklyGoalStatus } from '../lib/goals';
 import { formatMinutes } from '../lib/stats';
@@ -27,11 +28,17 @@ export function DailyGoalCard({ sessions, settings }) {
         <Text style={styles.bigUnit}> / {g.goal} セット</Text>
       </View>
       <View style={styles.dots}>
-        {Array.from({ length: Math.max(g.goal, g.done) }, (_, i) => (
-          <Text key={i} style={styles.dot}>
-            {i < g.done ? '🌳' : '🌰'}
-          </Text>
-        ))}
+        {Array.from({ length: Math.max(g.goal, g.done) }, (_, i) =>
+          i < g.done ? (
+            <Text key={i} style={styles.dot}>
+              🌳
+            </Text>
+          ) : (
+            <View key={i} style={styles.seedDot}>
+              <SeedArt size={26} soil={false} />
+            </View>
+          )
+        )}
       </View>
       <Text style={[styles.message, { color: messageColor }]}>{message}</Text>
     </Card>
@@ -134,6 +141,14 @@ const styles = StyleSheet.create({
   },
   dot: {
     fontSize: 22,
+    lineHeight: 28,
+  },
+  seedDot: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.55,
   },
   message: {
     fontSize: 14,

@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { getStage } from '../lib/treeStages';
+import SeedArt from './SeedArt';
 
 // 木と地面、水やりのアニメーションを表示する
 const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
@@ -35,11 +36,17 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
       >
         💧
       </Animated.Text>
-      <Animated.Text
-        style={{ fontSize: stage.size * scale, lineHeight: stage.size * scale * 1.15, transform: [{ scale: treeScale }] }}
-      >
-        {stage.emoji}
-      </Animated.Text>
+      {stage.isSeed ? (
+        <Animated.View style={{ transform: [{ scale: treeScale }], marginBottom: -6 * scale }}>
+          <SeedArt size={stage.size * scale} soil={false} />
+        </Animated.View>
+      ) : (
+        <Animated.Text
+          style={{ fontSize: stage.size * scale, lineHeight: stage.size * scale * 1.15, transform: [{ scale: treeScale }] }}
+        >
+          {stage.emoji}
+        </Animated.Text>
+      )}
       <View style={[styles.ground, { width: 120 * scale }]} />
     </View>
   );

@@ -14,19 +14,29 @@ export function getTreeType(id) {
 }
 
 // 水やりの回数 (minWater) に応じて見た目が変わる。
-// emoji が null の段階は、木の種類ごとの絵文字を使う
+// emoji が null の段階は、木の種類ごとの絵文字を使う。
+// isSeed の段階は、アプリ内では SeedArt のイラストで表示する（emoji はウィジェット用）
 const STAGES = [
-  { minWater: 0, emoji: '🌰', name: 'たね', size: 48 },
-  { minWater: 1, emoji: '🌱', name: 'め', size: 60 },
-  { minWater: 3, emoji: '🌿', name: 'わかば', size: 72 },
-  { minWater: 6, emoji: null, name: 'わかぎ', size: 84 },
-  { minWater: 11, emoji: null, name: 'おおきな木', size: 100 },
-  { minWater: WATER_TO_COMPLETE, emoji: null, name: 'たいじゅ', size: 116 },
+  { minWater: 0, emoji: '🫘', name: '種', size: 64, isSeed: true },
+  { minWater: 1, emoji: '🌱', name: '芽ばえ', size: 60 },
+  { minWater: 3, emoji: '🌿', name: '若葉', size: 72 },
+  { minWater: 6, emoji: null, name: '若木', size: 84 },
+  { minWater: 11, emoji: null, name: '大きな木', size: 100 },
+  { minWater: WATER_TO_COMPLETE, emoji: null, name: '大樹', size: 116 },
 ];
 
-export function getStage(water, typeId) {
-  const stage = STAGES.filter((s) => water >= s.minWater).at(-1);
+function withEmoji(stage, typeId) {
   return { ...stage, emoji: stage.emoji ?? getTreeType(typeId).emoji };
+}
+
+export function getStage(water, typeId) {
+  return withEmoji(STAGES.filter((s) => water >= s.minWater).at(-1), typeId);
+}
+
+// 次の成長段階（育ちきっていたら null）
+export function getNextStage(water, typeId) {
+  const next = STAGES.find((s) => s.minWater > water);
+  return next ? withEmoji(next, typeId) : null;
 }
 
 // 次の段階まであと何回水やりが必要か（育ちきっていたら null）

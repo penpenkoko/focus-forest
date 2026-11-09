@@ -139,7 +139,16 @@ export default function SettingsScreen() {
         )}
       </Card>
 
-      <Card title="🗂️ データ">
+      <Card title="🗂️ その他">
+        <Row
+          label="使い方をもう一度表示"
+          sub="タイマー画面にガイドが出ます"
+          onPress={() => {
+            study.setGuideDismissed(false);
+            router.navigate('/');
+          }}
+          right={<Ionicons name="help-circle-outline" size={20} color={colors.faint} />}
+        />
         <Row label="すべての記録を消す" onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
       </Card>
     </KeyboardAwareScroll>

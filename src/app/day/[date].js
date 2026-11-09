@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, Stepper } from '../../components/ui';
 import { SubjectBars } from '../../components/Charts';
+import SeedArt from '../../components/SeedArt';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { formatMinutes, minutesBySubject } from '../../lib/stats';
@@ -39,7 +40,7 @@ export default function DayScreen() {
       <Stack.Screen options={{ title }} />
 
       <View style={styles.hero}>
-        <Text style={styles.heroEmoji}>{ill.emoji || '🌰'}</Text>
+        {ill.emoji ? <Text style={styles.heroEmoji}>{ill.emoji}</Text> : <SeedArt size={84} />}
         <Text style={styles.heroSets}>
           {sessions.length} <Text style={styles.heroUnit}>セット</Text>
         </Text>
