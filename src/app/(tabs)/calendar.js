@@ -1,0 +1,256 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useStudy } from '../../state/StudyContext';
+import { Card } from '../../components/ui';
+import { colors } from '../../lib/theme';
+import { dayKey, formatMinutes, totalsByDay } from '../../lib/stats';
+import { calendarLegend, dayIllustration, LEVEL_BG, monthGrid, WEEK_LABELS } from '../../lib/calendar';
+
+export default function CalendarScreen() {
+  const { sessions, settings, notes } = useStudy();
+  const { width } = useWindowDimensions();
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
+
+  const byDay = totalsByDay(sessions);
+  const cells = monthGrid(month.year, month.month);
+  const todayKey = dayKey();
+  const goal = settings.dailyGoal;
+
+  // 月のまとめ
+  const prefix = `${month.year}-${String(month.month + 1).padStart(2, '0')}`;
+  const monthDays = Object.entries(byDay).filter(([k]) => k.startsWith(prefix));
+  const monthSets = monthDays.reduce((sum, [, v]) => sum + v.sets, 0);
+  const monthMinutes = monthDays.reduce((sum, [, v]) => sum + v.minutes, 0);
+  const goalDays = monthDays.filter(([, v]) => v.sets >= goal).length;
+
+  const move = (delta) => {
+    setMonth(({ year, month: m }) => {
+      const d = new Date(year, m + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
+  // カードの内側の幅を7等分
+  const cellSize = Math.floor((width - 32 - 24) / 7);
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.summary}>
+        <Summary label="今月のセット" value={`${monthSets}`} unit="セット" />
+        <Summary label="勉強時間" value={formatMinutes(monthMinutes)} />
+        <Summary label="目標達成" value={`${goalDays}`} unit="日" />
+      </View>
+
+      <Card>
+        <View style={styles.monthHeader}>
+          <Pressable onPress={() => move(-1)} hitSlop={12} style={styles.arrow}>
+            <Ionicons name="chevron-back" size={24} color={colors.text} />
+          </Pressable>
+          <Text style={styles.monthTitle}>
+            {month.year}年 {month.month + 1}月
+          </Text>
+          <Pressable onPress={() => move(1)} hitSlop={12} style={styles.arrow}>
+            <Ionicons name="chevron-forward" size={24} color={colors.text} />
+          </Pressable>
+        </View>
+
+        <View style={styles.week}>
+          {WEEK_LABELS.map((w, i) => (
+            <Text
+              key={w}
+              style={[styles.weekLabel, { width: cellSize }, i === 5 && { color: colors.water }, i === 6 && { color: colors.work }]}
+            >
+              {w}
+            </Text>
+          ))}
+        </View>
+
+        <View style={styles.grid}>
+          {cells.map((c, i) => {
+            if (!c) return <View key={`e${i}`} style={{ width: cellSize, height: cellSize + 14 }} />;
+            const t = byDay[c.key];
+            const sets = t?.sets ?? 0;
+            const ill = dayIllustration(sets, goal);
+            const isToday = c.key === todayKey;
+            const isFuture = c.key > todayKey;
+            return (
+              <Pressable
+                key={c.key}
+                onPress={() => !isFuture && router.push(`/day/${c.key}`)}
+                style={[
+                  styles.cell,
+                  { width: cellSize, height: cellSize + 14, backgroundColor: LEVEL_BG[ill.level] },
+                  isToday && styles.cellToday,
+                  isFuture && { opacity: 0.35 },
+                ]}
+              >
+                <Text style={[styles.dayNum, isToday && styles.dayNumToday]}>{c.day}</Text>
+                <Text style={styles.dayEmoji}>{ill.emoji}</Text>
+                <Text style={styles.daySets}>{sets > 0 ? `${sets}` : ''}</Text>
+                {notes[c.key] ? <View style={styles.noteDot} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card title="イラストの見かた">
+        <View style={styles.legend}>
+          {calendarLegend(goal).map((l) => (
+            <View key={l.emoji} style={styles.legendItem}>
+              <Text style={styles.legendEmoji}>{l.emoji}</Text>
+              <Text style={styles.legendText}>{l.text}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={styles.hint}>
+          マスの右下の数字はセット数、青い点はメモがある日です。日付をタップすると、その日の記録が見られます。
+        </Text>
+      </Card>
+    </ScrollView>
+  );
+}
+
+function Summary({ label, value, unit }) {
+  return (
+    <View style={styles.summaryItem}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+        {unit && <Text style={styles.summaryUnit}>{unit}</Text>}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  summary: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 14,
+  },
+  summaryItem: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 12,
+  },
+  summaryLabel: {
+    fontSize: 12,
+    color: colors.sub,
+  },
+  summaryValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.text,
+    marginTop: 4,
+  },
+  summaryUnit: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.sub,
+  },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  arrow: {
+    padding: 4,
+  },
+  monthTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  week: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  weekLabel: {
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.sub,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 4,
+  },
+  cell: {
+    borderRadius: 10,
+    alignItems: 'center',
+    paddingTop: 3,
+  },
+  cellToday: {
+    borderWidth: 2,
+    borderColor: colors.work,
+  },
+  dayNum: {
+    fontSize: 11,
+    color: colors.sub,
+    fontWeight: '600',
+  },
+  dayNumToday: {
+    color: colors.work,
+    fontWeight: '800',
+  },
+  dayEmoji: {
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  daySets: {
+    position: 'absolute',
+    right: 4,
+    bottom: 2,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.break,
+  },
+  noteDot: {
+    position: 'absolute',
+    left: 5,
+    bottom: 5,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.water,
+  },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
+  },
+  legendItem: {
+    width: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendEmoji: {
+    fontSize: 22,
+  },
+  legendText: {
+    fontSize: 13,
+    color: colors.text,
+  },
+  hint: {
+    fontSize: 13,
+    color: colors.sub,
+    marginTop: 12,
+    lineHeight: 19,
+  },
+});

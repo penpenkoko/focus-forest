@@ -1,0 +1,169 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useStudy } from '../../state/StudyContext';
+import { Card, Chip } from '../../components/ui';
+import { DailyGoalCard, ExamCard, WeeklyGoalCard } from '../../components/GoalCards';
+import { BarChart, SubjectBars } from '../../components/Charts';
+import { colors } from '../../lib/theme';
+import { currentStreak, formatMinutes, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
+import { BADGES, earnedBadgeIds } from '../../lib/badges';
+
+export default function StatsScreen() {
+  const study = useStudy();
+  const { sessions, settings, subjects, premium } = study;
+  const [range, setRange] = useState(7);
+  const [subjectRange, setSubjectRange] = useState(7);
+
+  const today = todayTotals(sessions);
+  const totalMinutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
+  const earned = earnedBadgeIds(study);
+
+  const selectRange = (n) => {
+    if (n === 30 && !premium) return router.push('/premium');
+    setRange(n);
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <DailyGoalCard sessions={sessions} settings={settings} />
+      <WeeklyGoalCard sessions={sessions} settings={settings} />
+      <ExamCard exam={study.exam} sessions={sessions} />
+
+      <View style={styles.tiles}>
+        <Tile emoji="⏱️" label="今日" value={formatMinutes(today.minutes)} />
+        <Tile emoji="🔥" label="連続" value={`${currentStreak(sessions)}日`} />
+        <Tile emoji="🏅" label="最長連続" value={`${longestStreak(sessions)}日`} />
+        <Tile emoji="📚" label="合計" value={formatMinutes(totalMinutes)} />
+      </View>
+
+      <Card
+        title="📊 勉強時間"
+        right={
+          <View style={styles.toggle}>
+            <Chip label="7日" selected={range === 7} onPress={() => selectRange(7)} />
+            <Chip label="30日" selected={range === 30} locked={!premium} onPress={() => selectRange(30)} />
+          </View>
+        }
+      >
+        <BarChart days={lastNDays(sessions, range)} goalMinutes={settings.dailyGoal * settings.workMinutes} />
+      </Card>
+
+      <Card
+        title="📚 科目別"
+        right={
+          <View style={styles.toggle}>
+            <Chip label="7日" selected={subjectRange === 7} onPress={() => setSubjectRange(7)} />
+            <Chip label="全期間" selected={subjectRange === 0} onPress={() => setSubjectRange(0)} />
+          </View>
+        }
+      >
+        <SubjectBars items={minutesBySubject(sessions, subjects, subjectRange || undefined)} />
+      </Card>
+
+      <Card title={`🏅 バッジ  ${earned.length} / ${BADGES.length}`}>
+        <View style={styles.badges}>
+          {BADGES.map((b) => {
+            const got = earned.includes(b.id);
+            return (
+              <View key={b.id} style={styles.badge}>
+                <View style={[styles.badgeCircle, !got && styles.badgeLocked]}>
+                  <Text style={[styles.badgeEmoji, !got && { opacity: 0.25 }]}>{got ? b.emoji : '🔒'}</Text>
+                </View>
+                <Text style={[styles.badgeName, !got && { color: colors.faint }]} numberOfLines={1}>
+                  {b.name}
+                </Text>
+                <Text style={styles.badgeDesc} numberOfLines={2}>
+                  {b.desc}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+    </ScrollView>
+  );
+}
+
+function Tile({ emoji, label, value }) {
+  return (
+    <View style={styles.tile}>
+      <Text style={styles.tileLabel}>
+        {emoji} {label}
+      </Text>
+      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    padding: 16,
+    paddingBottom: 32,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+  tile: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 14,
+  },
+  tileLabel: {
+    fontSize: 13,
+    color: colors.sub,
+  },
+  tileValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.text,
+    marginTop: 4,
+  },
+  toggle: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 14,
+  },
+  badge: {
+    width: '33.33%',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FFF1C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeLocked: {
+    backgroundColor: colors.track,
+  },
+  badgeEmoji: {
+    fontSize: 28,
+  },
+  badgeName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: 6,
+  },
+  badgeDesc: {
+    fontSize: 11,
+    color: colors.sub,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+});

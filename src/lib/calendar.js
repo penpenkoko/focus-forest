@@ -1,0 +1,36 @@
+import { dayKey } from './stats';
+
+// その日のセット数に応じたイラスト
+export function dayIllustration(sets, goal) {
+  if (sets <= 0) return { emoji: '', level: 0 };
+  if (sets >= goal * 2) return { emoji: '🌸', level: 4 }; // 目標の2倍！
+  if (sets >= goal) return { emoji: '🌳', level: 3 }; // 目標達成
+  if (sets >= Math.ceil(goal / 2)) return { emoji: '🌿', level: 2 };
+  return { emoji: '🌱', level: 1 };
+}
+
+export const LEVEL_BG = ['transparent', '#F1F7EC', '#E2F0D9', '#C9E6B8', '#FBE3EA'];
+
+export function calendarLegend(goal) {
+  return [
+    { emoji: '🌱', text: '1セット〜' },
+    { emoji: '🌿', text: `${Math.ceil(goal / 2)}セット〜` },
+    { emoji: '🌳', text: `目標達成（${goal}〜）` },
+    { emoji: '🌸', text: `目標の2倍（${goal * 2}〜）` },
+  ];
+}
+
+// 月曜はじまりのカレンダー。null は空白マス
+export function monthGrid(year, month) {
+  const first = new Date(year, month, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = Array.from({ length: offset }, () => null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push({ day: d, key: dayKey(new Date(year, month, d)) });
+  }
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
+
+export const WEEK_LABELS = ['月', '火', '水', '木', '金', '土', '日'];

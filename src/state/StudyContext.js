@@ -1,0 +1,295 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { DEFAULT_SETTINGS, DEFAULT_SUBJECTS, WATER_TO_COMPLETE } from '../lib/config';
+import { SUBJECT_COLORS } from '../lib/theme';
+import { loadState, saveState } from '../lib/storage';
+import { cancelTimerEnd, ensureNotificationPermission, scheduleTimerEnd } from '../lib/notifications';
+import { dayKey } from '../lib/stats';
+import { earnedBadgeIds } from '../lib/badges';
+import { randomBreakMessage } from '../lib/messages';
+import { syncWidget } from '../lib/widgetSync';
+
+// アプリ全体のデータ。この形のまま端末に保存される
+const INITIAL = {
+  settings: DEFAULT_SETTINGS,
+  premium: false,
+  timer: { mode: 'work', status: 'idle', endAt: null, pausedRemaining: null, cycle: 0 },
+  tree: { water: 0, type: 'oak' },
+  forest: [], // 育てきった木 [{ id, type, completedAt }]
+  sessions: [], // 勉強記録 [{ id, at, date, minutes, subjectId, manual? }]
+  subjects: DEFAULT_SUBJECTS,
+  currentSubjectId: DEFAULT_SUBJECTS[0].id,
+  todos: [], // 今日やること [{ id, text, done }]
+  notes: {}, // 日ごとのメモ { 'YYYY-MM-DD': 'テキスト' }
+  exam: null, // 試験・目標日 { name, date, targetHours, startDate }
+};
+
+function mergeSaved(saved) {
+  return {
+    ...INITIAL,
+    ...saved,
+    settings: { ...DEFAULT_SETTINGS, ...saved.settings },
+    timer: { ...INITIAL.timer, ...saved.timer },
+    tree: { ...INITIAL.tree, ...saved.tree },
+  };
+}
+
+export function durationOf(mode, settings) {
+  if (mode === 'work') return settings.workMinutes * 60;
+  if (mode === 'break') return settings.breakMinutes * 60;
+  return settings.longBreakMinutes * 60;
+}
+
+function newId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const StudyContext = createContext(null);
+
+export function useStudy() {
+  return useContext(StudyContext);
+}
+
+export function StudyProvider({ children }) {
+  const [data, setData] = useState(INITIAL);
+  const [loaded, setLoaded] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [newBadges, setNewBadges] = useState([]);
+  const [breakMessage, setBreakMessage] = useState(randomBreakMessage);
+
+  // ボタンの処理の中で、いつも最新のデータを読めるようにする
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const { timer, settings } = data;
+
+  useEffect(() => {
+    loadState().then((saved) => {
+      if (saved) setData(mergeSaved(saved));
+      setLoaded(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    saveState(data);
+    syncWidget(data);
+  }, [loaded, data]);
+
+  // タイマーが動いている間だけ、時計を進める
+  useEffect(() => {
+    if (timer.status !== 'running') return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [timer.status]);
+
+  // アプリに戻ってきたらすぐ時計を合わせる
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(Date.now());
+    });
+    return () => sub.remove();
+  }, []);
+
+  // タイマー中は画面を消さない
+  useEffect(() => {
+    if (timer.status !== 'running' || !settings.keepAwake) return;
+    activateKeepAwakeAsync('timer').catch(() => {});
+    return () => {
+      deactivateKeepAwake('timer').catch(() => {});
+    };
+  }, [timer.status, settings.keepAwake]);
+
+  const vibrate = (kind) => {
+    if (!dataRef.current.settings.haptics) return;
+    if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else Haptics.impactAsync(kind === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const notifyAt = (endAt, mode) => {
+    if (!dataRef.current.settings.notifications) return;
+    ensureNotificationPermission().then((ok) => {
+      if (ok) scheduleTimerEnd(new Date(endAt), mode);
+    });
+  };
+
+  const update = (fn) => setData((d) => ({ ...d, ...fn(d) }));
+  const setTimer = (patch) => update((d) => ({ timer: { ...d.timer, ...patch } }));
+
+  // 時間になったら次の段階へ
+  useEffect(() => {
+    if (timer.status !== 'running' || now < timer.endAt) return;
+    vibrate('success');
+    if (timer.mode === 'work') {
+      setTimer({ status: 'needsWater', endAt: null, pausedRemaining: 0 });
+    } else if (settings.autoStartNext) {
+      const endAt = Date.now() + durationOf('work', settings) * 1000;
+      notifyAt(endAt, 'work');
+      setTimer({ mode: 'work', status: 'running', endAt, pausedRemaining: null });
+    } else {
+      setTimer({ mode: 'work', status: 'idle', endAt: null, pausedRemaining: null });
+    }
+  }, [now, timer, settings]);
+
+  const remaining =
+    timer.status === 'running'
+      ? Math.max(0, Math.ceil((timer.endAt - now) / 1000))
+      : (timer.pausedRemaining ?? durationOf(timer.mode, settings));
+
+  const checkNewBadges = (before, after) => {
+    const prev = earnedBadgeIds(before);
+    const added = earnedBadgeIds(after).filter((id) => !prev.includes(id));
+    if (added.length) setNewBadges(added);
+  };
+
+  const actions = {
+    // ---- タイマー ----
+    start() {
+      const d = dataRef.current;
+      const endAt = Date.now() + remaining * 1000;
+      notifyAt(endAt, d.timer.mode);
+      vibrate('light');
+      setTimer({ status: 'running', endAt, pausedRemaining: null });
+    },
+    pause() {
+      cancelTimerEnd();
+      setTimer({ status: 'paused', endAt: null, pausedRemaining: remaining });
+    },
+    reset() {
+      cancelTimerEnd();
+      setTimer({ status: 'idle', endAt: null, pausedRemaining: null });
+    },
+    skipBreak() {
+      cancelTimerEnd();
+      setTimer({ mode: 'work', status: 'idle', endAt: null, pausedRemaining: null });
+    },
+    // 1セット終わったら水やり → 記録して、そのまま休憩を始める
+    water() {
+      const d = dataRef.current;
+      const session = {
+        id: newId(),
+        at: Date.now(),
+        date: dayKey(),
+        minutes: d.settings.workMinutes,
+        subjectId: d.currentSubjectId,
+      };
+      const cycle = d.timer.cycle + 1;
+      const mode = cycle % d.settings.setsBeforeLongBreak === 0 ? 'longBreak' : 'break';
+      const endAt = Date.now() + durationOf(mode, d.settings) * 1000;
+      const next = {
+        ...d,
+        sessions: [...d.sessions, session],
+        tree: { ...d.tree, water: Math.min(WATER_TO_COMPLETE, d.tree.water + 1) },
+        timer: { mode, status: 'running', endAt, pausedRemaining: null, cycle },
+      };
+      checkNewBadges(d, next);
+      setBreakMessage(randomBreakMessage());
+      notifyAt(endAt, mode);
+      vibrate('medium');
+      setData(next);
+    },
+    // 開発中だけ使う：3秒後に終わらせる
+    debugFinishSoon() {
+      setTimer({ status: 'running', endAt: Date.now() + 3000, pausedRemaining: null });
+    },
+
+    // ---- 木と森 ----
+    plantTree() {
+      const d = dataRef.current;
+      const next = {
+        ...d,
+        forest: [...d.forest, { id: newId(), type: d.tree.type, completedAt: Date.now() }],
+        tree: { ...d.tree, water: 0 },
+      };
+      checkNewBadges(d, next);
+      vibrate('success');
+      setData(next);
+    },
+    setTreeType(type) {
+      update((d) => ({ tree: { ...d.tree, type } }));
+    },
+
+    // ---- 科目 ----
+    selectSubject(id) {
+      update(() => ({ currentSubjectId: id }));
+    },
+    addSubject(name) {
+      update((d) => ({
+        subjects: [
+          ...d.subjects,
+          { id: newId(), name, color: SUBJECT_COLORS[d.subjects.length % SUBJECT_COLORS.length] },
+        ],
+      }));
+    },
+    removeSubject(id) {
+      update((d) => {
+        const subjects = d.subjects.filter((s) => s.id !== id);
+        const currentSubjectId = d.currentSubjectId === id ? subjects[0]?.id : d.currentSubjectId;
+        return { subjects, currentSubjectId };
+      });
+    },
+
+    // ---- 記録 ----
+    addManualSession(date, minutes, subjectId) {
+      const at = new Date(`${date}T12:00:00`).getTime();
+      update((d) => ({
+        sessions: [...d.sessions, { id: newId(), at, date, minutes, subjectId, manual: true }],
+      }));
+    },
+    removeSession(id) {
+      update((d) => ({ sessions: d.sessions.filter((s) => s.id !== id) }));
+    },
+    setNote(date, text) {
+      update((d) => ({ notes: { ...d.notes, [date]: text } }));
+    },
+
+    // ---- やることリスト ----
+    addTodo(text) {
+      update((d) => ({ todos: [...d.todos, { id: newId(), text, done: false }] }));
+    },
+    toggleTodo(id) {
+      vibrate('light');
+      update((d) => ({ todos: d.todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+    },
+    removeTodo(id) {
+      update((d) => ({ todos: d.todos.filter((t) => t.id !== id) }));
+    },
+    clearDoneTodos() {
+      update((d) => ({ todos: d.todos.filter((t) => !t.done) }));
+    },
+
+    // ---- 目標・設定 ----
+    setExam(exam) {
+      update(() => ({ exam }));
+    },
+    updateSettings(patch) {
+      update((d) => ({ settings: { ...d.settings, ...patch } }));
+    },
+    setPremium(premium) {
+      update(() => ({ premium }));
+    },
+    dismissNewBadges() {
+      setNewBadges([]);
+    },
+    resetAll() {
+      cancelTimerEnd();
+      setData(INITIAL);
+    },
+  };
+
+  if (!loaded) return null;
+
+  const value = {
+    ...data,
+    remaining,
+    totalSeconds: durationOf(timer.mode, settings),
+    breakMessage,
+    newBadges,
+    ...actions,
+  };
+
+  return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
+}
