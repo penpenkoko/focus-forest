@@ -70,7 +70,9 @@ export default function TimerScreen() {
             `${WATER_TO_COMPLETE}回水やりすると大樹に。森に植えよう`,
           ].map((t, i) => (
             <View key={t} style={styles.guideRow}>
-              <Text style={styles.guideNum}>{i + 1}</Text>
+              <View style={styles.guideNum}>
+                <Text style={styles.guideNumText}>{i + 1}</Text>
+              </View>
               <Text style={styles.guideText}>{t}</Text>
             </View>
           ))}
@@ -329,16 +331,19 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   guideNum: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    overflow: 'hidden',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: colors.break,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guideNumText: {
     color: '#fff',
     fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 24,
-    fontSize: 13,
+    fontSize: 14,
+    includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
   },
   guideText: {
     flex: 1,
