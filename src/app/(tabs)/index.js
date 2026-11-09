@@ -21,7 +21,8 @@ export default function TimerScreen() {
   const { timer, tree, settings, subjects, currentSubjectId, remaining, totalSeconds } = study;
   const treeRef = useRef(null);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
 
   const mode = MODES[timer.mode];
   const today = todayTotals(study.sessions);
@@ -76,6 +77,77 @@ export default function TimerScreen() {
 
   const now = new Date();
 
+  // モード名と「あと○セットで長い休憩」（縦・横で共通）
+  const modeInfo = (
+    <View style={[styles.heroTop, landscape && styles.heroTopRow]}>
+      <View style={[styles.modePill, { backgroundColor: mode.color }]}>
+        <Text style={styles.modePillText}>
+          {mode.icon} {mode.label}
+        </Text>
+      </View>
+      {cycleText && (
+        <View style={[styles.cyclePill, { backgroundColor: mode.soft }]}>
+          <Text style={[styles.cycleText, { color: mode.color }]}>☕ {cycleText}</Text>
+        </View>
+      )}
+    </View>
+  );
+
+  // リセット・メイン・スキップのボタン（縦・横で共通）
+  const controls = (
+    <View style={[styles.controls, landscape && { marginTop: 6, width: 340 }]}>
+      <CircleButton icon="refresh" label="リセット" onPress={study.reset} disabled={!(running || paused)} />
+      <MainButton {...main} />
+      <CircleButton
+        icon="play-skip-forward"
+        label="スキップ"
+        onPress={study.skipBreak}
+        disabled={isWork || needsWater}
+      />
+    </View>
+  );
+
+  const debugLink = __DEV__ && !needsWater && (
+    <Pressable onPress={study.debugFinishSoon}>
+      <Text style={styles.debug}>[開発用] 3秒で終了</Text>
+    </Pressable>
+  );
+
+  // ---- 横向き：タイマーだけを大きく表示 ----
+  if (landscape) {
+    const ring = Math.min(height - insets.top - insets.bottom - 32, width * 0.38);
+    const rightWidth = width - insets.left - insets.right - ring - 72;
+    const bigDigits = Math.min(Math.floor(height * 0.24), Math.floor(rightWidth / 3.4));
+    return (
+      <View
+        style={[
+          styles.landscape,
+          {
+            backgroundColor: mode.tint,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
+            paddingTop: insets.top + 12,
+            paddingBottom: insets.bottom + 8,
+          },
+        ]}
+      >
+        <ProgressRing size={ring} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
+          <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
+            <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
+          </View>
+        </ProgressRing>
+        <View style={styles.landscapeRight}>
+          {modeInfo}
+          <TimeDigits seconds={remaining} color={colors.text} size={bigDigits} />
+          <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
+          {controls}
+          {debugLink}
+        </View>
+      </View>
+    );
+  }
+
+  // ---- 縦向き ----
   return (
     <KeyboardAwareScroll contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
@@ -127,18 +199,7 @@ export default function TimerScreen() {
       )}
 
       <View style={[styles.hero, { backgroundColor: mode.tint }]}>
-        <View style={styles.heroTop}>
-          <View style={[styles.modePill, { backgroundColor: mode.color }]}>
-            <Text style={styles.modePillText}>
-              {mode.icon} {mode.label}
-            </Text>
-          </View>
-          {cycleText && (
-            <View style={[styles.cyclePill, { backgroundColor: mode.soft }]}>
-              <Text style={[styles.cycleText, { color: mode.color }]}>☕ {cycleText}</Text>
-            </View>
-          )}
-        </View>
+        {modeInfo}
 
         <View style={styles.ringWrap}>
           <ProgressRing size={ringSize} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
@@ -151,29 +212,11 @@ export default function TimerScreen() {
         <TimeDigits seconds={remaining} color={colors.text} size={digitSize} />
         <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
 
-        <View style={styles.controls}>
-          <CircleButton
-            icon="refresh"
-            label="リセット"
-            onPress={study.reset}
-            disabled={!(running || paused)}
-          />
-          <MainButton {...main} />
-          <CircleButton
-            icon="play-skip-forward"
-            label="スキップ"
-            onPress={study.skipBreak}
-            disabled={isWork || needsWater}
-          />
-        </View>
+        {controls}
 
         <Text style={styles.message}>{message}</Text>
 
-        {__DEV__ && !needsWater && (
-          <Pressable onPress={study.debugFinishSoon}>
-            <Text style={styles.debug}>[開発用] 3秒で終了</Text>
-          </Pressable>
-        )}
+        {debugLink}
       </View>
 
       <Card>
@@ -417,6 +460,21 @@ const styles = StyleSheet.create({
   heroTop: {
     alignItems: 'center',
     gap: 8,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  landscape: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 24,
+  },
+  landscapeRight: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modePill: {
     paddingHorizontal: 14,

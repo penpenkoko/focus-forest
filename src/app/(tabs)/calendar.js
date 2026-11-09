@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Card } from '../../components/ui';
-import { colors, fonts } from '../../lib/theme';
+import { colors, CONTENT_MAX_WIDTH, fonts } from '../../lib/theme';
 import { dayKey, formatMinutes, totalsByDay } from '../../lib/stats';
 import { calendarLegend, dayIllustration, LEVEL_BG, monthGrid, WEEK_LABELS } from '../../lib/calendar';
 
@@ -35,8 +35,10 @@ export default function CalendarScreen() {
     });
   };
 
-  // カードの内側の幅を7等分
-  const cellSize = Math.floor((width - 32 - 24) / 7);
+  // カードの内側の幅を7等分（横向きでも大きくなりすぎないよう上限あり）
+  const contentWidth = Math.min(width, CONTENT_MAX_WIDTH);
+  const cellSize = Math.min(64, Math.floor((contentWidth - 32 - 24 - 6 * 4) / 7));
+  const gridWidth = cellSize * 7 + 6 * 4;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -59,7 +61,7 @@ export default function CalendarScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.week}>
+        <View style={[styles.week, { width: gridWidth }]}>
           {WEEK_LABELS.map((w, i) => (
             <Text
               key={w}
@@ -70,7 +72,7 @@ export default function CalendarScreen() {
           ))}
         </View>
 
-        <View style={styles.grid}>
+        <View style={[styles.grid, { width: gridWidth }]}>
           {cells.map((c, i) => {
             if (!c) return <View key={`e${i}`} style={{ width: cellSize, height: cellSize + 14 }} />;
             const t = byDay[c.key];
@@ -177,6 +179,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   week: {
+    alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 4,
@@ -188,6 +191,7 @@ const styles = StyleSheet.create({
     color: colors.sub,
   },
   grid: {
+    alignSelf: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',

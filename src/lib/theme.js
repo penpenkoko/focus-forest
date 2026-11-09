@@ -33,6 +33,9 @@ export const SUBJECT_COLORS = [
   '#EF6F5E', '#3B86D1', '#3FAE7A', '#D19A1E', '#8E5BB5', '#E07B39', '#3A9DB5', '#C04F82',
 ];
 
+// 横向き・大きな画面での中身の最大の幅
+export const CONTENT_MAX_WIDTH = 640;
+
 export const font = {
   title: 26,
   heading: 18,
