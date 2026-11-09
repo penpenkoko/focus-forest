@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import TreeArt from './TreeArt';
+import { GrowingTreeGroup } from './GrowingTreeArt';
 
 // いつも同じ配置になる「なんちゃって乱数」（0〜1）
 function rand(seed) {
@@ -101,7 +101,8 @@ export default function ForestScene({ forest }) {
           ))}
 
           {trees.map((t) => (
-            <TreeArt key={t.id} type={t.type} x={t.x} y={t.y} scale={t.scale} />
+            // 育ちきった木（水やり20回）のイラストを、草原の上に植える
+            <GrowingTreeGroup key={t.id} water={20} type={t.type} x={t.x} y={t.y} scale={t.scale * 0.58} soil={false} />
           ))}
         </Svg>
       )}

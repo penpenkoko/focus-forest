@@ -1,7 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { getStage } from '../lib/treeStages';
-import SeedArt from './SeedArt';
+import GrowingTreeArt from './GrowingTreeArt';
 import WateringCanArt from './WateringCanArt';
 
 const DROP_COUNT = 7;
@@ -47,9 +46,8 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
     },
   }));
 
-  const stage = getStage(water, type);
   const width = 190 * scale;
-  const height = 130 * scale;
+  const height = 150 * scale;
   const canSize = 64 * scale;
   const canLeft = width / 2 + 2 * scale;
   const canTop = -4 * scale;
@@ -69,18 +67,10 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
 
   return (
     <View style={[styles.container, { width, height }]}>
-      {stage.isSeed ? (
-        <Animated.View style={{ transform: [{ scale: treeScale }], marginBottom: -6 * scale }}>
-          <SeedArt size={stage.size * scale} soil={false} />
-        </Animated.View>
-      ) : (
-        <Animated.Text
-          style={{ fontSize: stage.size * scale, lineHeight: stage.size * scale * 1.15, transform: [{ scale: treeScale }] }}
-        >
-          {stage.emoji}
-        </Animated.Text>
-      )}
-      <View style={[styles.ground, { width: 120 * scale }]} />
+      {/* 水やりの回数に合わせて少しずつ育つイラスト */}
+      <Animated.View style={{ transform: [{ scale: treeScale }] }}>
+        <GrowingTreeArt water={water} type={type} width={150 * scale} height={height} />
+      </Animated.View>
 
       {/* 水滴：少しずつずらして、上から下へくり返し落とす */}
       {Array.from({ length: DROP_COUNT }, (_, i) => {
@@ -125,12 +115,6 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'flex-end',
-  },
-  ground: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#B08D65',
-    marginTop: -4,
   },
   drop: {
     position: 'absolute',

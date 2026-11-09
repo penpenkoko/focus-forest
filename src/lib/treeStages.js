@@ -15,7 +15,7 @@ export function getTreeType(id) {
 
 // 水やりの回数 (minWater) に応じて見た目が変わる。
 // emoji が null の段階は、木の種類ごとの絵文字を使う。
-// isSeed の段階は、アプリ内では SeedArt のイラストで表示する（emoji はウィジェット用）
+// アプリ内の木は GrowingTreeArt のイラストで表示する（emoji はウィジェットや一覧用）
 const STAGES = [
   { minWater: 0, emoji: '🫘', name: '種', size: 84, isSeed: true },
   { minWater: 1, emoji: '🌱', name: '芽ばえ', size: 60 },

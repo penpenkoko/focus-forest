@@ -3,7 +3,7 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'reac
 import { useStudy } from '../state/StudyContext';
 import { BADGES } from '../lib/badges';
 import { colors } from '../lib/theme';
-import SeedArt from './SeedArt';
+import GrowingTreeArt from './GrowingTreeArt';
 
 const STAGE_MESSAGES = {
   芽ばえ: '小さな芽が出ました。いいスタート！',
@@ -50,7 +50,7 @@ export default function Celebration() {
   let message;
   if (celebration.kind === 'stage') {
     const s = celebration.stage;
-    art = s.isSeed ? <SeedArt size={110} /> : <Text style={styles.artEmoji}>{s.emoji}</Text>;
+    art = <GrowingTreeArt water={celebration.water} type={celebration.type} width={130} height={130} />;
     title = `${s.name}に成長しました！`;
     message = STAGE_MESSAGES[s.name] ?? 'この調子でがんばろう';
   } else if (celebration.kind === 'forest') {

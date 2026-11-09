@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStudy } from '../../state/StudyContext';
 import TreeView from '../../components/TreeView';
+import GrowingTreeArt from '../../components/GrowingTreeArt';
 import ProgressRing from '../../components/ProgressRing';
 import { Button, Card, Chip, ProgressBar } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
@@ -217,7 +218,7 @@ export default function TimerScreen() {
           </View>
           {nextStage ? (
             <View style={styles.nextBox}>
-              <Text style={styles.nextEmoji}>{nextStage.emoji}</Text>
+              <GrowingTreeArt water={nextStage.minWater} type={tree.type} width={40} height={40} />
               <View>
                 <Text style={styles.nextLabel}>次は {nextStage.name}</Text>
                 <Text style={styles.nextCount}>あと {untilNext} 回</Text>

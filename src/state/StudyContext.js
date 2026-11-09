@@ -193,7 +193,9 @@ export function StudyProvider({ children }) {
       const badges = checkNewBadges(d, next);
       const before = getStage(d.tree.water, d.tree.type);
       const after = getStage(next.tree.water, next.tree.type);
-      if (before.name !== after.name) setCelebration({ kind: 'stage', stage: after, badges });
+      if (before.name !== after.name) {
+        setCelebration({ kind: 'stage', stage: after, water: next.tree.water, type: next.tree.type, badges });
+      }
       else if (badges.length) setCelebration({ kind: 'badge', badges });
       setBreakMessage(randomBreakMessage());
       notifyAt(endAt, mode);
