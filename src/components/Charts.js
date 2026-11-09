@@ -32,10 +32,16 @@ export function BarChart({ days, goalMinutes }) {
           </Text>
         ))}
       </View>
-      <Text style={styles.legend}>
-        <Text style={{ color: colors.break }}>■</Text> 目標達成
-        <Text style={{ color: colors.faint }}>– –</Text> 1日の目標（{formatMinutes(goalMinutes)}）
-      </Text>
+      <View style={styles.legend}>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendBox, { backgroundColor: colors.break }]} />
+          <Text style={styles.legendText}>目標達成</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.legendLine} />
+          <Text style={styles.legendText}>1日の目標 {formatMinutes(goalMinutes)}</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -56,7 +62,9 @@ export function SubjectBars({ items }) {
       {items.map((x) => (
         <View key={x.id} style={styles.subjectRow}>
           <View style={[styles.swatch, { backgroundColor: x.color }]} />
-          <Text style={styles.subjectName}>{x.name}</Text>
+          <Text style={styles.subjectName} numberOfLines={1}>
+            {x.name}
+          </Text>
           <Text style={styles.subjectValue}>
             {formatMinutes(x.minutes)}
             <Text style={styles.subjectPct}>　{Math.round((x.minutes / total) * 100)}%</Text>
@@ -105,9 +113,31 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 16,
+    rowGap: 4,
+    marginTop: 12,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendBox: {
+    width: 10,
+    height: 10,
+    borderRadius: 3,
+  },
+  legendLine: {
+    width: 14,
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.faint,
+  },
+  legendText: {
     fontSize: 12,
     color: colors.sub,
-    marginTop: 10,
   },
   empty: {
     color: colors.sub,

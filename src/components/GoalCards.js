@@ -6,20 +6,35 @@ import { colors, font, fonts } from '../lib/theme';
 import { dailyGoalStatus, examStatus, formatClock, weeklyGoalStatus } from '../lib/goals';
 import { formatMinutes } from '../lib/stats';
 
+// 小さな数字の箱を横に並べる（長い文章の代わりに使い、変な改行をなくす）
+function MiniStats({ items }) {
+  return (
+    <View style={styles.mini}>
+      {items.map((it) => (
+        <View key={it.label} style={styles.miniItem}>
+          <Text style={styles.miniLabel} numberOfLines={1}>
+            {it.label}
+          </Text>
+          <Text style={[styles.miniValue, it.color && { color: it.color }]} numberOfLines={1} adjustsFontSizeToFit>
+            {it.value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Status({ text, color }) {
+  return (
+    <View style={[styles.status, { backgroundColor: `${color}1A` }]}>
+      <Text style={[styles.statusText, { color }]}>{text}</Text>
+    </View>
+  );
+}
+
 // 今日の目標と、達成できそうか
 export function DailyGoalCard({ sessions, settings }) {
   const g = dailyGoalStatus(sessions, settings);
-  let message;
-  let messageColor = colors.sub;
-  if (g.achieved) {
-    message = '🎉 今日の目標を達成しました！';
-    messageColor = colors.break;
-  } else if (g.achievable) {
-    message = `あと ${g.remainingSets} セット（約${formatMinutes(g.minutesNeeded)}）。今から始めれば ${formatClock(g.finishAt)} ごろ達成できます`;
-  } else {
-    message = `あと ${g.remainingSets} セット。今日中の達成はむずかしそう。できるところまでがんばろう`;
-    messageColor = colors.work;
-  }
 
   return (
     <Card title="🎯 今日の目標">
@@ -40,21 +55,39 @@ export function DailyGoalCard({ sessions, settings }) {
           )
         )}
       </View>
-      <Text style={[styles.message, { color: messageColor }]}>{message}</Text>
+
+      {g.achieved ? (
+        <Status text="🎉 今日の目標を達成しました！" color={colors.break} />
+      ) : (
+        <>
+          <MiniStats
+            items={[
+              { label: 'あと', value: `${g.remainingSets}セット` },
+              { label: '必要な時間', value: formatMinutes(g.minutesNeeded) },
+              { label: '今から始めると', value: g.achievable ? `${formatClock(g.finishAt)}ごろ` : '日をまたぐ' },
+            ]}
+          />
+          {g.achievable ? (
+            <Status text="今日中に達成できます 👍" color={colors.break} />
+          ) : (
+            <Status text="できるところまでがんばろう" color={colors.work} />
+          )}
+        </>
+      )}
     </Card>
   );
 }
 
-const PACE_TEXT = {
+const PACE = {
   achieved: { text: '🎉 今週の目標を達成しました！', color: colors.break },
   ok: { text: 'このペースなら達成できます 👍', color: colors.break },
   hard: { text: '少しペースを上げよう 💪', color: colors.premium },
-  tough: { text: '達成はかなりむずかしそう。目標の見直しもアリ', color: colors.work },
+  tough: { text: 'かなりきびしいペースです', color: colors.work },
 };
 
 export function WeeklyGoalCard({ sessions, settings }) {
   const w = weeklyGoalStatus(sessions, settings);
-  const pace = PACE_TEXT[w.pace];
+  const pace = PACE[w.pace];
   return (
     <Card title="📆 今週の目標">
       <View style={styles.bigRow}>
@@ -63,11 +96,15 @@ export function WeeklyGoalCard({ sessions, settings }) {
       </View>
       <ProgressBar progress={w.done / w.goal} color={colors.break} />
       {w.pace !== 'achieved' && (
-        <Text style={styles.message}>
-          残り {w.daysLeft} 日で {w.remainingSets} セット → 1日 {w.perDay} セットが目安
-        </Text>
+        <MiniStats
+          items={[
+            { label: '残り', value: `${w.daysLeft}日` },
+            { label: 'あと', value: `${w.remainingSets}セット` },
+            { label: '1日の目安', value: `${w.perDay}セット` },
+          ]}
+        />
       )}
-      <Text style={[styles.message, { color: pace.color, fontWeight: '700' }]}>{pace.text}</Text>
+      <Status text={pace.text} color={pace.color} />
     </Card>
   );
 }
@@ -79,7 +116,7 @@ export function ExamCard({ exam, sessions }) {
       <Pressable onPress={() => router.push('/exam')}>
         <Card style={styles.emptyExam}>
           <Text style={styles.emptyExamText}>📝 試験日・目標日を設定する</Text>
-          <Text style={styles.message}>本番までのカウントダウンと、間に合うかの予測が見られます</Text>
+          <Text style={styles.emptyExamSub}>本番までの日数と、間に合うかがわかります</Text>
         </Card>
       </Pressable>
     );
@@ -90,7 +127,7 @@ export function ExamCard({ exam, sessions }) {
         <View style={styles.bigRow}>
           {e.daysLeft > 0 ? (
             <>
-              <Text style={styles.bigUnit}>あと </Text>
+              <Text style={styles.bigUnit}>本番まで あと </Text>
               <Text style={[styles.big, { color: colors.work }]}>{e.daysLeft}</Text>
               <Text style={styles.bigUnit}> 日</Text>
             </>
@@ -98,18 +135,24 @@ export function ExamCard({ exam, sessions }) {
             <Text style={styles.bigUnit}>{e.daysLeft === 0 ? '今日が本番！がんばって！' : '終了しました'}</Text>
           )}
         </View>
-        <Text style={styles.message}>
-          勉強時間 {formatMinutes(e.studied)} / 目標 {e.targetHours}時間
-        </Text>
         <ProgressBar progress={e.progress} color={colors.longBreak} />
+        <MiniStats
+          items={[
+            { label: '勉強した時間', value: formatMinutes(e.studied) },
+            { label: '目標', value: `${e.targetHours}時間` },
+            ...(e.remainingMinutes > 0 && e.daysLeft > 0
+              ? [{ label: '1日に必要', value: formatMinutes(e.perDayNeeded) }]
+              : []),
+          ]}
+        />
         {e.remainingMinutes > 0 && e.daysLeft > 0 && (
           <>
-            <Text style={styles.message}>
-              1日 {formatMinutes(e.perDayNeeded)} 必要（最近の平均 {formatMinutes(e.avgPerDay)}/日）
-            </Text>
-            <Text style={[styles.message, { fontWeight: '700', color: e.onTrack ? colors.break : colors.work }]}>
-              {e.onTrack ? 'このペースなら間に合います 👍' : 'このままだと少し足りません。ペースを上げよう'}
-            </Text>
+            <Text style={styles.avg}>最近の平均：1日 {formatMinutes(e.avgPerDay)}</Text>
+            {e.onTrack ? (
+              <Status text="このペースなら間に合います 👍" color={colors.break} />
+            ) : (
+              <Status text="少し足りません。ペースを上げよう" color={colors.work} />
+            )}
           </>
         )}
       </Card>
@@ -121,7 +164,7 @@ const styles = StyleSheet.create({
   bigRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   big: {
     fontFamily: fonts.number,
@@ -150,11 +193,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     opacity: 0.55,
   },
-  message: {
-    fontSize: 14,
+  mini: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  miniItem: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  miniLabel: {
+    fontSize: 11,
     color: colors.sub,
-    marginTop: 8,
-    lineHeight: 20,
+    fontWeight: '600',
+  },
+  miniValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.text,
+    marginTop: 2,
+  },
+  status: {
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 10,
+  },
+  statusText: {
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  avg: {
+    fontSize: 13,
+    color: colors.sub,
+    marginTop: 10,
   },
   emptyExam: {
     borderWidth: 2,
@@ -166,6 +242,11 @@ const styles = StyleSheet.create({
     fontSize: font.body,
     fontWeight: '700',
     color: colors.text,
+  },
+  emptyExamSub: {
+    fontSize: 13,
+    color: colors.sub,
+    marginTop: 6,
   },
   edit: {
     color: colors.water,

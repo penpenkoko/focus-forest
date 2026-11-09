@@ -70,10 +70,10 @@ export default function StatsScreen() {
                 <View style={[styles.badgeCircle, !got && styles.badgeLocked]}>
                   <Text style={[styles.badgeEmoji, !got && { opacity: 0.25 }]}>{got ? b.emoji : '🔒'}</Text>
                 </View>
-                <Text style={[styles.badgeName, !got && { color: colors.faint }]} numberOfLines={1}>
+                <Text style={[styles.badgeName, !got && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit>
                   {b.name}
                 </Text>
-                <Text style={styles.badgeDesc} numberOfLines={2}>
+                <Text style={styles.badgeDesc} numberOfLines={1} adjustsFontSizeToFit>
                   {b.desc}
                 </Text>
               </View>

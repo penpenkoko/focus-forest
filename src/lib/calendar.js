@@ -13,10 +13,10 @@ export const LEVEL_BG = ['transparent', '#F1F7EC', '#E2F0D9', '#C9E6B8', '#FBE3E
 
 export function calendarLegend(goal) {
   return [
-    { emoji: '🌱', text: '1セット〜' },
-    { emoji: '🌿', text: `${Math.ceil(goal / 2)}セット〜` },
-    { emoji: '🌳', text: `目標達成（${goal}〜）` },
-    { emoji: '🌸', text: `目標の2倍（${goal * 2}〜）` },
+    { emoji: '🌱', text: 'すこし勉強', range: '1セット〜' },
+    { emoji: '🌿', text: 'もう少しで目標', range: `${Math.ceil(goal / 2)}セット〜` },
+    { emoji: '🌳', text: '目標達成', range: `${goal}セット〜` },
+    { emoji: '🌸', text: '目標の2倍', range: `${goal * 2}セット〜` },
   ];
 }
 

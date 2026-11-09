@@ -8,7 +8,11 @@ export function Card({ title, right, children, style }) {
     <View style={[styles.card, style]}>
       {(title || right) && (
         <View style={styles.cardHeader}>
-          {title && <Text style={styles.cardTitle}>{title}</Text>}
+          {title && (
+            <Text style={styles.cardTitle} numberOfLines={1}>
+              {title}
+            </Text>
+          )}
           {right}
         </View>
       )}
@@ -129,9 +133,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 12,
   },
   cardTitle: {
+    flexShrink: 1,
     fontSize: font.heading,
     fontWeight: '700',
     color: colors.text,

@@ -24,9 +24,8 @@ export default function ForestScreen() {
         <View style={styles.current}>
           <TreeView water={tree.water} type={tree.type} scale={0.8} />
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={styles.currentName}>
-              {getTreeType(tree.type).name}（{stage.name}）
-            </Text>
+            <Text style={styles.currentType}>{getTreeType(tree.type).name}</Text>
+            <Text style={styles.currentName}>{stage.name}</Text>
             <Text style={styles.sub}>
               💧 {tree.water} / {WATER_TO_COMPLETE} 回
             </Text>
@@ -37,9 +36,11 @@ export default function ForestScreen() {
 
       <Card title={`🏞️ わたしの森  ${forest.length}本`}>
         {forest.length === 0 ? (
-          <Text style={styles.empty}>
-            まだ木がありません。{'\n'}20回水やりをすると、木が育ちきって森に植えられます。
-          </Text>
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>まだ木がありません</Text>
+            <Text style={styles.empty}>20回水やりをすると</Text>
+            <Text style={styles.empty}>森に植えられます 🌳</Text>
+          </View>
         ) : (
           <>
             <View style={styles.meadow}>
@@ -74,9 +75,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
   },
+  currentType: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.sub,
+  },
   currentName: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
     color: colors.text,
   },
   sub: {
@@ -84,10 +90,20 @@ const styles = StyleSheet.create({
     color: colors.water,
     fontWeight: '600',
   },
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    gap: 2,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: 4,
+  },
   empty: {
     fontSize: 14,
     color: colors.sub,
-    lineHeight: 21,
   },
   meadow: {
     flexDirection: 'row',

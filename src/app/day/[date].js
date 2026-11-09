@@ -73,7 +73,7 @@ export default function DayScreen() {
       </Card>
 
       <Card title="➕ 記録を手で追加">
-        <Text style={styles.hint}>タイマーを使わずに勉強した分を追加できます</Text>
+        <Text style={styles.hint}>タイマー以外の勉強を追加できます</Text>
         <View style={styles.chips}>
           {subjects.map((s) => (
             <Chip key={s.id} label={s.name} color={s.color} selected={manualSubject === s.id} onPress={() => setManualSubject(s.id)} />

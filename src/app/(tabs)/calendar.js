@@ -101,16 +101,19 @@ export default function CalendarScreen() {
 
       <Card title="イラストの見かた">
         <View style={styles.legend}>
-          {calendarLegend(goal).map((l) => (
-            <View key={l.emoji} style={styles.legendItem}>
+          {calendarLegend(goal).map((l, i) => (
+            <View key={l.emoji} style={[styles.legendItem, { backgroundColor: LEVEL_BG[i + 1] }]}>
               <Text style={styles.legendEmoji}>{l.emoji}</Text>
               <Text style={styles.legendText}>{l.text}</Text>
+              <Text style={styles.legendRange}>{l.range}</Text>
             </View>
           ))}
         </View>
-        <Text style={styles.hint}>
-          マスの右下の数字はセット数、青い点はメモがある日です。日付をタップすると、その日の記録が見られます。
-        </Text>
+        <View style={styles.hints}>
+          <Text style={styles.hint}>・右下の数字 … その日のセット数</Text>
+          <Text style={styles.hint}>・左下の青い点 … メモがある日</Text>
+          <Text style={styles.hint}>・日付をタップ … その日の記録を見る</Text>
+        </View>
       </Card>
     </ScrollView>
   );
@@ -230,27 +233,37 @@ const styles = StyleSheet.create({
     backgroundColor: colors.water,
   },
   legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: 8,
+    gap: 6,
   },
   legendItem: {
-    width: '50%',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   legendEmoji: {
     fontSize: 22,
+    width: 28,
+    textAlign: 'center',
   },
   legendText: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
     color: colors.text,
+  },
+  legendRange: {
+    fontSize: 13,
+    color: colors.sub,
+  },
+  hints: {
+    marginTop: 12,
+    gap: 4,
   },
   hint: {
     fontSize: 13,
     color: colors.sub,
-    marginTop: 12,
-    lineHeight: 19,
   },
 });

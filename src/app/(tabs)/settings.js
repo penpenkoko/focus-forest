@@ -48,7 +48,9 @@ export default function SettingsScreen() {
           <Text style={styles.premiumEmoji}>🌸</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.premiumTitle}>プレミアムにアップグレード</Text>
-            <Text style={styles.premiumSub}>木の種類・時間の自由設定・科目の追加など</Text>
+            <Text style={styles.premiumSub} numberOfLines={1}>
+              木の種類・時間設定・科目追加など
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#fff" />
         </Pressable>
@@ -86,10 +88,10 @@ export default function SettingsScreen() {
         <Row label="集中" right={<Stepper value={settings.workMinutes} min={5} max={120} step={5} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ workMinutes: v })} />} />
         <Row label="休憩" right={<Stepper value={settings.breakMinutes} min={1} max={30} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ breakMinutes: v })} />} />
         <Row label="長い休憩" right={<Stepper value={settings.longBreakMinutes} min={5} max={60} step={5} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ longBreakMinutes: v })} />} />
-        <Row label="長い休憩までのセット数" right={<Stepper value={settings.setsBeforeLongBreak} min={2} max={8} unit="回" locked={!premium} onLockedPress={goPremium} onChange={(v) => updateSettings({ setsBeforeLongBreak: v })} />} />
+        <Row label="長い休憩の間隔" right={<Stepper value={settings.setsBeforeLongBreak} min={2} max={8} unit="回ごと" locked={!premium} onLockedPress={goPremium} onChange={(v) => updateSettings({ setsBeforeLongBreak: v })} />} />
         <Row
-          label="休憩のあと自動でスタート"
-          sub="休憩が終わったら次のセットをすぐ始めます"
+          label="休憩後に自動でスタート"
+          sub="すぐ次のセットを始めます"
           right={<Switch value={settings.autoStartNext} onValueChange={(v) => updateSettings({ autoStartNext: v })} />}
           last
         />
@@ -122,7 +124,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Card title="🔔 通知と動作">
-        <Row label="タイマー終了を通知" sub="アプリを閉じていてもお知らせします" right={<Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} />} />
+        <Row label="タイマー終了を通知" sub="閉じていてもお知らせします" right={<Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} />} />
         <Row label="振動" right={<Switch value={settings.haptics} onValueChange={(v) => updateSettings({ haptics: v })} />} />
         <Row label="タイマー中は画面を消さない" right={<Switch value={settings.keepAwake} onValueChange={(v) => updateSettings({ keepAwake: v })} />} last />
       </Card>
@@ -181,7 +183,9 @@ function SubjectsCard() {
       {subjects.map((s) => (
         <View key={s.id} style={styles.subjectRow}>
           <View style={[styles.swatch, { backgroundColor: s.color }]} />
-          <Text style={styles.subjectName}>{s.name}</Text>
+          <Text style={styles.subjectName} numberOfLines={1}>
+            {s.name}
+          </Text>
           <Pressable onPress={() => remove(s)} hitSlop={8}>
             <Ionicons name="close-circle" size={22} color={colors.faint} />
           </Pressable>

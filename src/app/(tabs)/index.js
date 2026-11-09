@@ -36,6 +36,8 @@ export default function TimerScreen() {
   const canChangeSubject = isWork && timer.status === 'idle';
   const progress = needsWater ? 1 : 1 - remaining / totalSeconds;
   const ringSize = Math.min(240, width - 120);
+  // 「00:00」が画面の幅に収まる大きさ（4文字 × 0.7 + コロン 0.36）
+  const digitSize = Math.min(72, Math.floor((width - 80) / 3.16));
   const goalDone = today.sets >= settings.dailyGoal;
 
   const giveWater = () => {
@@ -147,7 +149,7 @@ export default function TimerScreen() {
           </ProgressRing>
         </View>
 
-        <TimeDigits seconds={remaining} color={colors.text} />
+        <TimeDigits seconds={remaining} color={colors.text} size={digitSize} />
         <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
 
         <View style={styles.controls}>
@@ -205,22 +207,16 @@ export default function TimerScreen() {
 }
 
 // 「12:34」を1文字ずつ同じ幅で並べる（数字が変わっても位置がぶれない）
-function TimeDigits({ seconds, color }) {
+function TimeDigits({ seconds, color, size }) {
   const m = String(Math.floor(seconds / 60)).padStart(2, '0');
   const s = String(seconds % 60).padStart(2, '0');
-  const size = 76;
   return (
     <View style={styles.digits}>
       {`${m}:${s}`.split('').map((ch, i) => (
-        <Text
-          key={i}
-          style={[
-            styles.digit,
-            { color, fontSize: size, lineHeight: size * 1.1, width: ch === ':' ? size * 0.3 : size * 0.6 },
-          ]}
-        >
-          {ch}
-        </Text>
+        // 文字の幅に余裕を持たせ、行の高さは字体の自然な高さにまかせる（切れないように）
+        <View key={i} style={{ width: ch === ':' ? size * 0.36 : size * 0.7, alignItems: 'center' }}>
+          <Text style={[styles.digit, { color, fontSize: size }]}>{ch}</Text>
+        </View>
       ))}
     </View>
   );
@@ -229,13 +225,17 @@ function TimeDigits({ seconds, color }) {
 function MainButton({ icon, color, label, onPress }) {
   return (
     <View style={styles.buttonCol}>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.mainBtn, { backgroundColor: color, shadowColor: color }, pressed && styles.pressed]}
-      >
-        <Ionicons name={icon} size={38} color="#fff" style={icon === 'play' && { marginLeft: 5 }} />
-      </Pressable>
-      <Text style={[styles.buttonLabel, { color: colors.text, fontWeight: '800' }]}>{label}</Text>
+      <View style={styles.buttonSlot}>
+        <Pressable
+          onPress={onPress}
+          style={({ pressed }) => [styles.mainBtn, { backgroundColor: color, shadowColor: color }, pressed && styles.pressed]}
+        >
+          <Ionicons name={icon} size={38} color="#fff" style={icon === 'play' && { marginLeft: 5 }} />
+        </Pressable>
+      </View>
+      <Text style={[styles.buttonLabel, { color: colors.text, fontWeight: '800' }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -243,14 +243,19 @@ function MainButton({ icon, color, label, onPress }) {
 function CircleButton({ icon, label, onPress, disabled }) {
   return (
     <View style={[styles.buttonCol, disabled && { opacity: 0.3 }]}>
-      <Pressable
-        onPress={onPress}
-        disabled={disabled}
-        style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
-      >
-        <Ionicons name={icon} size={22} color={colors.text} />
-      </Pressable>
-      <Text style={styles.buttonLabel}>{label}</Text>
+      {/* 真ん中の大きなボタンと同じ高さの枠に入れて、下の文字の高さをそろえる */}
+      <View style={styles.buttonSlot}>
+        <Pressable
+          onPress={onPress}
+          disabled={disabled}
+          style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
+        >
+          <Ionicons name={icon} size={22} color={colors.text} />
+        </Pressable>
+      </View>
+      <Text style={styles.buttonLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -258,10 +263,10 @@ function CircleButton({ icon, label, onPress, disabled }) {
 function GuideCard() {
   const { settings, setGuideDismissed } = useStudy();
   const steps = [
-    '下で勉強する科目を選ぶ',
-    `▶︎ を押して${settings.workMinutes}分集中する`,
-    '時間になったら「水やり」→ 木が育つ',
-    `${WATER_TO_COMPLETE}回水やりすると大樹に。森に植えよう`,
+    '勉強する科目を選ぶ',
+    `▶ を押して${settings.workMinutes}分集中`,
+    '終わったら「水やり」',
+    `${WATER_TO_COMPLETE}回で大樹に。森に植えよう`,
   ];
   return (
     <Card title="🔰 使い方">
@@ -454,6 +459,7 @@ const styles = StyleSheet.create({
   digit: {
     fontFamily: fonts.number,
     textAlign: 'center',
+    paddingVertical: 2,
   },
   timeSub: {
     textAlign: 'center',
@@ -463,13 +469,17 @@ const styles = StyleSheet.create({
   },
   controls: {
     flexDirection: 'row',
-    justifyContent: 'space-evenly',
     alignItems: 'flex-start',
-    marginTop: 18,
+    marginTop: 14,
   },
   buttonCol: {
+    flex: 1,
     alignItems: 'center',
-    width: 96,
+  },
+  buttonSlot: {
+    height: 84,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mainBtn: {
     width: 84,
@@ -488,7 +498,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
     shadowColor: '#000',
     shadowOpacity: 0.06,
     shadowRadius: 6,
