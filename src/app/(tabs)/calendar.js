@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Card } from '../../components/ui';
-import { colors } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { dayKey, formatMinutes, totalsByDay } from '../../lib/stats';
 import { calendarLegend, dayIllustration, LEVEL_BG, monthGrid, WEEK_LABELS } from '../../lib/calendar';
 
@@ -149,8 +149,8 @@ const styles = StyleSheet.create({
     color: colors.sub,
   },
   summaryValue: {
+    fontFamily: fonts.number,
     fontSize: 22,
-    fontWeight: '800',
     color: colors.text,
     marginTop: 4,
   },

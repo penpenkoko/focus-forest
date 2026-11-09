@@ -7,7 +7,7 @@ import { Button, Card, Chip, Stepper } from '../../components/ui';
 import { SubjectBars } from '../../components/Charts';
 import SeedArt from '../../components/SeedArt';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
-import { colors } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { formatMinutes, minutesBySubject } from '../../lib/stats';
 import { dayIllustration } from '../../lib/calendar';
 import { formatClock } from '../../lib/goals';
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
     fontSize: 72,
   },
   heroSets: {
-    fontSize: 40,
-    fontWeight: '800',
+    fontFamily: fonts.number,
+    fontSize: 44,
     color: colors.text,
   },
   heroUnit: {

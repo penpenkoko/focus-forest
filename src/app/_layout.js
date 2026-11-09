@@ -1,9 +1,17 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { StudyProvider } from '../state/StudyContext';
 import { colors } from '../lib/theme';
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ Nunito_700Bold, Nunito_800ExtraBold });
+
+  // 字体の読み込みに失敗しても、標準の字体でアプリは開く
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <StudyProvider>
       <StatusBar style="dark" />

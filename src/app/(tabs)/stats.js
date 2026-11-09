@@ -5,7 +5,7 @@ import { useStudy } from '../../state/StudyContext';
 import { Card, Chip } from '../../components/ui';
 import { DailyGoalCard, ExamCard, WeeklyGoalCard } from '../../components/GoalCards';
 import { BarChart, SubjectBars } from '../../components/Charts';
-import { colors } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { currentStreak, formatMinutes, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
 import { BADGES, earnedBadgeIds } from '../../lib/badges';
 
@@ -121,8 +121,8 @@ const styles = StyleSheet.create({
     color: colors.sub,
   },
   tileValue: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontFamily: fonts.number,
+    fontSize: 24,
     color: colors.text,
     marginTop: 4,
   },

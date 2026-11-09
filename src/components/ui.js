@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, font } from '../lib/theme';
+import { colors, font, fonts } from '../lib/theme';
 
 // 白い角丸の箱
 export function Card({ title, right, children, style }) {
@@ -186,8 +186,8 @@ const styles = StyleSheet.create({
   stepValue: {
     minWidth: 52,
     textAlign: 'center',
-    fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.numberBold,
+    fontSize: 19,
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },

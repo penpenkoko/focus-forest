@@ -20,7 +20,7 @@ export default function TabLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'タイマー', tabBarIcon: icon('timer-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'タイマー', headerShown: false, tabBarIcon: icon('timer-outline') }} />
       <Tabs.Screen name="calendar" options={{ title: 'カレンダー', tabBarIcon: icon('calendar-outline') }} />
       <Tabs.Screen name="stats" options={{ title: '目標・記録', tabBarIcon: icon('stats-chart-outline') }} />
       <Tabs.Screen name="forest" options={{ title: '森', tabBarIcon: icon('leaf-outline') }} />

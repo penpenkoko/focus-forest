@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Card, ProgressBar } from './ui';
 import SeedArt from './SeedArt';
-import { colors, font } from '../lib/theme';
+import { colors, font, fonts } from '../lib/theme';
 import { dailyGoalStatus, examStatus, formatClock, weeklyGoalStatus } from '../lib/goals';
 import { formatMinutes } from '../lib/stats';
 
@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   big: {
-    fontSize: 36,
-    fontWeight: '800',
+    fontFamily: fonts.number,
+    fontSize: 40,
     color: colors.text,
   },
   bigUnit: {
