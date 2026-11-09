@@ -71,7 +71,7 @@ export default function TimerScreen() {
   const setsLeft = settings.setsBeforeLongBreak - (timer.cycle % settings.setsBeforeLongBreak);
   let cycleText = null;
   if (timer.mode !== 'longBreak') {
-    cycleText = setsLeft === 1 && isWork ? '次は長い休憩 ☕' : `あと${setsLeft}セットで長い休憩`;
+    cycleText = setsLeft === 1 && isWork ? 'このセットのあとは長い休憩' : `あと${setsLeft}セットで長い休憩`;
   }
 
   const now = new Date();
@@ -134,9 +134,9 @@ export default function TimerScreen() {
             </Text>
           </View>
           {cycleText && (
-            <Text style={styles.cycleText} numberOfLines={1}>
-              {cycleText}
-            </Text>
+            <View style={[styles.cyclePill, { backgroundColor: mode.soft }]}>
+              <Text style={[styles.cycleText, { color: mode.color }]}>☕ {cycleText}</Text>
+            </View>
           )}
         </View>
 
@@ -415,9 +415,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   modePill: {
     paddingHorizontal: 14,
@@ -429,12 +428,14 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 14,
   },
+  cyclePill: {
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
   cycleText: {
-    flexShrink: 1,
-    marginLeft: 8,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.sub,
   },
   ringWrap: {
     alignItems: 'center',
