@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Card, Chip, PremiumTag, Row, Stepper } from '../../components/ui';
+import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { FREE_SUBJECT_LIMIT, TIME_PRESETS } from '../../lib/config';
 import { TREE_TYPES } from '../../lib/treeStages';
@@ -41,7 +42,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScroll contentContainerStyle={styles.content}>
       {!premium && (
         <Pressable onPress={goPremium} style={styles.premiumBanner}>
           <Text style={styles.premiumEmoji}>🌸</Text>
@@ -141,7 +142,7 @@ export default function SettingsScreen() {
       <Card title="🗂️ データ">
         <Row label="すべての記録を消す" onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
       </Card>
-    </ScrollView>
+    </KeyboardAwareScroll>
   );
 }
 
@@ -178,12 +179,11 @@ function SubjectsCard() {
         </View>
       ))}
       <View style={styles.addRow}>
-        <TextInput
+        <Field
           value={name}
           onChangeText={setName}
           onSubmitEditing={add}
           placeholder={atLimit ? 'プレミアムで追加できます' : '科目を追加（例：理科）'}
-          placeholderTextColor={colors.faint}
           style={styles.input}
           returnKeyType="done"
         />
@@ -302,12 +302,6 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    backgroundColor: colors.bg,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.text,
   },
   addBtn: {
     width: 44,

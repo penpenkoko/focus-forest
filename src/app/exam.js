@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
 import { Button, Card, Row, Stepper } from '../components/ui';
+import { Field, KeyboardAwareScroll } from '../components/KeyboardAware';
 import { colors } from '../lib/theme';
 import { dayKey } from '../lib/stats';
 
@@ -44,14 +45,13 @@ export default function ExamScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <Card title="名前">
-        <TextInput
+        <Field
           value={name}
           onChangeText={setName}
           placeholder="例：英検2級、期末テスト"
-          placeholderTextColor={colors.faint}
-          style={styles.input}
+          returnKeyType="done"
         />
       </Card>
 
@@ -84,7 +84,7 @@ export default function ExamScreen() {
           この目標日を削除する
         </Text>
       )}
-    </ScrollView>
+    </KeyboardAwareScroll>
   );
 }
 
@@ -92,14 +92,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
-  },
-  input: {
-    backgroundColor: colors.bg,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: colors.text,
   },
   hint: {
     fontSize: 12,

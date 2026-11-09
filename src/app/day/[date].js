@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, Stepper } from '../../components/ui';
 import { SubjectBars } from '../../components/Charts';
+import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { formatMinutes, minutesBySubject } from '../../lib/stats';
 import { dayIllustration } from '../../lib/calendar';
@@ -34,7 +35,7 @@ export default function DayScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title }} />
 
       <View style={styles.hero}>
@@ -92,16 +93,14 @@ export default function DayScreen() {
       </Card>
 
       <Card title="📝 メモ・ふりかえり">
-        <TextInput
+        <Field
           value={notes[date] ?? ''}
           onChangeText={(t) => study.setNote(date, t)}
           placeholder="今日できたこと、明日やること など"
-          placeholderTextColor={colors.faint}
           multiline
-          style={styles.note}
         />
       </Card>
-    </ScrollView>
+    </KeyboardAwareScroll>
   );
 }
 
@@ -182,14 +181,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  note: {
-    minHeight: 100,
-    backgroundColor: colors.bg,
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 16,
-    color: colors.text,
-    textAlignVertical: 'top',
   },
 });

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStudy } from '../../state/StudyContext';
 import TreeView from '../../components/TreeView';
 import ProgressRing from '../../components/ProgressRing';
 import { Button, Card, Chip, ProgressBar } from '../../components/ui';
+import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors, MODES } from '../../lib/theme';
 import { WATER_TO_COMPLETE } from '../../lib/config';
 import { getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
@@ -44,7 +45,7 @@ export default function TimerScreen() {
   else message = `あと ${untilNext} 回の水やりで次の姿に成長します`;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScroll contentContainerStyle={styles.content}>
       {study.newBadges.length > 0 && (
         <Pressable onPress={study.dismissNewBadges} style={styles.badgeBanner}>
           <Text style={styles.badgeBannerText}>
@@ -141,7 +142,7 @@ export default function TimerScreen() {
       </View>
 
       <TodoCard />
-    </ScrollView>
+    </KeyboardAwareScroll>
   );
 }
 
@@ -184,12 +185,12 @@ function TodoCard() {
         </View>
       ))}
       <View style={styles.todoInputRow}>
-        <TextInput
+        <Field
           value={text}
           onChangeText={setText}
           onSubmitEditing={submit}
+          submitBehavior="submit"
           placeholder="例：英単語 50個"
-          placeholderTextColor={colors.faint}
           style={styles.todoInput}
           returnKeyType="done"
         />
@@ -330,12 +331,6 @@ const styles = StyleSheet.create({
   },
   todoInput: {
     flex: 1,
-    backgroundColor: colors.bg,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.text,
   },
   todoAdd: {
     width: 44,
