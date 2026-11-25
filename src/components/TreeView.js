@@ -1,17 +1,44 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import GrowingTreeArt from './GrowingTreeArt';
 import WateringCanArt from './WateringCanArt';
 
 const DROP_COUNT = 7;
 
-// 木と地面、じょうろで水やりするアニメーションを表示する
+// 木と地面、じょうろで水やりするアニメーションを表示する。
+// 木をタップすると、ゆらゆら揺れてぴょんと弾む
 const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
   const can = useRef(new Animated.Value(0)).current; // 0: 見えない → 1: 定位置
   const tilt = useRef(new Animated.Value(0)).current; // 0: まっすぐ → 1: 傾ける
   const pour = useRef(new Animated.Value(0)).current; // 水滴が流れる進み具合
   const pouring = useRef(new Animated.Value(0)).current; // 水滴の表示 0/1
   const treeScale = useRef(new Animated.Value(1)).current;
+  const sway = useRef(new Animated.Value(0)).current; // -1〜1 で左右に揺れる
+  const hop = useRef(new Animated.Value(0)).current; // 上に弾む
+  const grow = useRef(new Animated.Value(0)).current; // 「+1 成長！」の表示
+
+  const playSway = () => {
+    Haptics.selectionAsync().catch(() => {});
+    sway.stopAnimation();
+    hop.stopAnimation();
+    sway.setValue(0);
+    hop.setValue(0);
+    const native = { useNativeDriver: true };
+    Animated.parallel([
+      Animated.sequence([
+        Animated.timing(sway, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), ...native }),
+        Animated.timing(sway, { toValue: -0.8, duration: 220, easing: Easing.inOut(Easing.quad), ...native }),
+        Animated.timing(sway, { toValue: 0.5, duration: 200, easing: Easing.inOut(Easing.quad), ...native }),
+        Animated.timing(sway, { toValue: -0.25, duration: 180, easing: Easing.inOut(Easing.quad), ...native }),
+        Animated.timing(sway, { toValue: 0, duration: 160, easing: Easing.out(Easing.quad), ...native }),
+      ]),
+      Animated.sequence([
+        Animated.timing(hop, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), ...native }),
+        Animated.spring(hop, { toValue: 0, friction: 4, tension: 120, ...native }),
+      ]),
+    ]).start();
+  };
 
   // 親から ref.current.playWater() で水やりアニメーションを再生できる
   useImperativeHandle(ref, () => ({
@@ -41,6 +68,11 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
             Animated.timing(treeScale, { toValue: 1.2, duration: 160, ...native }),
             Animated.spring(treeScale, { toValue: 1, friction: 3, ...native }),
           ]),
+          // 「+1 成長！」がふわっと浮かんで消える
+          Animated.sequence([
+            Animated.timing(grow, { toValue: 0, duration: 1, ...native }),
+            Animated.timing(grow, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), ...native }),
+          ]),
         ]),
       ]).start();
     },
@@ -68,9 +100,35 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
   return (
     <View style={[styles.container, { width, height }]}>
       {/* 水やりの回数に合わせて少しずつ育つイラスト */}
-      <Animated.View style={{ transform: [{ scale: treeScale }] }}>
-        <GrowingTreeArt water={water} type={type} width={150 * scale} height={height} />
-      </Animated.View>
+      <Pressable onPress={playSway} hitSlop={8}>
+        <Animated.View
+          style={{
+            transformOrigin: 'bottom',
+            transform: [
+              { translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -10 * scale] }) },
+              { scale: treeScale },
+              { rotate: sway.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) },
+            ],
+          }}
+        >
+          <GrowingTreeArt water={water} type={type} width={150 * scale} height={height} />
+        </Animated.View>
+      </Pressable>
+
+      <Animated.Text
+        pointerEvents="none"
+        style={[
+          styles.grow,
+          {
+            fontSize: Math.max(13, 16 * scale),
+            top: height * 0.1,
+            opacity: grow.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [{ translateY: grow.interpolate({ inputRange: [0, 1], outputRange: [10, -24 * scale] }) }],
+          },
+        ]}
+      >
+        🌱 +1 成長！
+      </Animated.Text>
 
       {/* 水滴：少しずつずらして、上から下へくり返し落とす */}
       {Array.from({ length: DROP_COUNT }, (_, i) => {
@@ -122,5 +180,13 @@ const styles = StyleSheet.create({
   },
   can: {
     position: 'absolute',
+  },
+  grow: {
+    position: 'absolute',
+    alignSelf: 'center',
+    fontWeight: '800',
+    color: '#2F8A4F',
+    textShadowColor: 'rgba(255,255,255,0.9)',
+    textShadowRadius: 4,
   },
 });

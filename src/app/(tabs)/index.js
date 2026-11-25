@@ -4,14 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStudy } from '../../state/StudyContext';
 import TreeView from '../../components/TreeView';
-import GrowingTreeArt from '../../components/GrowingTreeArt';
 import ProgressRing from '../../components/ProgressRing';
-import { Button, Card, Chip, ProgressBar } from '../../components/ui';
-import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
+import { Chip } from '../../components/ui';
 import { colors, fonts, MODES } from '../../lib/theme';
 import { WATER_TO_COMPLETE } from '../../lib/config';
 import { getNextStage, getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
-import { currentStreak, todayTotals } from '../../lib/stats';
+import { todayTotals } from '../../lib/stats';
 import { formatClock } from '../../lib/goals';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -21,6 +19,7 @@ export default function TimerScreen() {
   const { timer, tree, settings, subjects, currentSubjectId, remaining, totalSeconds } = study;
   const treeRef = useRef(null);
   const insets = useSafeAreaInsets();
+  const [middleHeight, setMiddleHeight] = useState(0);
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
 
@@ -36,10 +35,8 @@ export default function TimerScreen() {
   const needsWater = timer.status === 'needsWater';
   const canChangeSubject = isWork && timer.status === 'idle';
   const progress = needsWater ? 1 : 1 - remaining / totalSeconds;
-  const ringSize = Math.min(240, width - 120);
   const digitSize = Math.min(72, Math.floor((width - 80) / 3.4));
   const goalDone = today.sets >= settings.dailyGoal;
-  const streak = currentStreak(study.sessions);
 
   const giveWater = () => {
     treeRef.current?.playWater();
@@ -60,14 +57,6 @@ export default function TimerScreen() {
   else if (running) sub = `${formatClock(new Date(timer.endAt))} に終了`;
   else if (paused) sub = '一時停止中';
   else sub = `${Math.round(totalSeconds / 60)}分 ${mode.short}`;
-
-  let message;
-  if (needsWater) message = 'おつかれさま！木に水をあげよう 💧';
-  else if (!isWork) message = study.breakMessage;
-  else if (treeComplete) message = '木が育ちきりました！森に植えよう 🌳';
-  else if (running) message = '集中しよう。スマホはふせておこう 📵';
-  else if (paused) message = '「再開」で続きから始まります';
-  else message = 'スタートを押して集中しよう ✏️';
 
   // 長い休憩まであと何セットか（集中中はいまのセットもふくめて数える）
   const setsLeft = settings.setsBeforeLongBreak - (timer.cycle % settings.setsBeforeLongBreak);
@@ -148,94 +137,61 @@ export default function TimerScreen() {
     );
   }
 
-  // ---- 縦向き ----
+  // ---- 縦向き：スクロールしない1画面。必要なものだけ ----
+  const ringMax = Math.min(width - 72, 300);
+  const ringFit = middleHeight ? middleHeight - digitSize - 44 : ringMax;
+  const ring = Math.max(120, Math.min(ringMax, ringFit));
   return (
-    <KeyboardAwareScroll contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.date}>
-            {now.getMonth() + 1}月{now.getDate()}日（{WEEKDAYS[now.getDay()]}）
-          </Text>
-          <Text style={styles.title}>今日もコツコツ 🌱</Text>
-          {streak > 0 && (
-            <View style={styles.streak}>
-              <Text style={styles.streakText}>🔥 {streak}日連続で勉強中</Text>
-            </View>
-          )}
-        </View>
-        <View style={[styles.todayPill, goalDone && { backgroundColor: '#E5F5EC' }]}>
-          <Text style={styles.todayLabel}>{goalDone ? '🎉 達成' : '🎯 今日'}</Text>
-          <Text style={styles.todayNum}>
-            {today.sets}
+    <View style={[styles.screen, { backgroundColor: mode.tint, paddingTop: insets.top + 8 }]}>
+      <View style={styles.topBar}>
+        <Text style={styles.date}>
+          {now.getMonth() + 1}月{now.getDate()}日（{WEEKDAYS[now.getDay()]}）
+        </Text>
+        <View style={styles.todayPill}>
+          <Text style={styles.todayText}>
+            {goalDone ? '🎉' : '🎯'} 今日 <Text style={styles.todayNum}>{today.sets}</Text>
             <Text style={styles.todayGoal}>/{settings.dailyGoal}</Text>
           </Text>
         </View>
       </View>
 
-      {!study.guideDismissed && <GuideCard />}
-
-      {isWork && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subjects}>
-          {subjects.map((s) => (
-            <View key={s.id} style={!canChangeSubject && s.id !== currentSubjectId && { opacity: 0.4 }}>
-              <Chip
-                label={s.name}
-                color={s.color}
-                selected={s.id === currentSubjectId}
-                onPress={canChangeSubject ? () => study.selectSubject(s.id) : undefined}
-              />
-            </View>
-          ))}
-        </ScrollView>
-      )}
-
-      <View style={[styles.hero, { backgroundColor: mode.tint }]}>
-        {modeInfo}
-
-        <View style={styles.ringWrap}>
-          <ProgressRing size={ringSize} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
-            <View style={[styles.ringInner, { width: ringSize - 40, height: ringSize - 40 }]}>
-              <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ringSize / 260} />
-            </View>
-          </ProgressRing>
-        </View>
-
-        <TimeDigits seconds={remaining} color={colors.text} size={digitSize} />
-        <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
-
-        {controls}
-
-        <Text style={styles.message}>{message}</Text>
-
-        {debugLink}
+      <View style={styles.subjectsSlot}>
+        {isWork && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subjects}>
+            {subjects.map((s) => (
+              <View key={s.id} style={!canChangeSubject && s.id !== currentSubjectId && { opacity: 0.4 }}>
+                <Chip
+                  label={s.name}
+                  color={s.color}
+                  selected={s.id === currentSubjectId}
+                  onPress={canChangeSubject ? () => study.selectSubject(s.id) : undefined}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
-      <Card>
-        <View style={styles.stageRow}>
-          <View>
-            <Text style={styles.stageLabel}>いま育てている木</Text>
-            <Text style={styles.stageName}>{stage.name}</Text>
-          </View>
-          {nextStage ? (
-            <View style={styles.nextBox}>
-              <GrowingTreeArt water={nextStage.minWater} type={tree.type} width={40} height={40} />
-              <View>
-                <Text style={styles.nextLabel}>次は {nextStage.name}</Text>
-                <Text style={styles.nextCount}>あと {untilNext} 回</Text>
-              </View>
-            </View>
-          ) : (
-            <Text style={styles.nextLabel}>🎉 育ちきりました</Text>
-          )}
-        </View>
-        <ProgressBar progress={tree.water / WATER_TO_COMPLETE} color={colors.water} height={10} />
-        <Text style={styles.stageCount}>
-          💧 水やり {tree.water} / {WATER_TO_COMPLETE} 回で大樹に
-        </Text>
-      </Card>
+      {modeInfo}
 
-      <TodoCard />
-    </KeyboardAwareScroll>
+      <View style={styles.middle} onLayout={(e) => setMiddleHeight(Math.round(e.nativeEvent.layout.height))}>
+        <ProgressRing size={ring} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
+          <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
+            <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
+          </View>
+        </ProgressRing>
+        <TimeDigits seconds={remaining} color={colors.text} size={digitSize} />
+        <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
+      </View>
+
+      {controls}
+
+      <Text style={styles.treeLine} numberOfLines={1}>
+        🌳 {stage.name}　💧 {tree.water}/{WATER_TO_COMPLETE}
+        {nextStage ? `　次は${nextStage.name}まであと${untilNext}回` : '　森に植えられます'}
+      </Text>
+      {debugLink}
+    </View>
   );
 }
 
@@ -293,158 +249,62 @@ function CircleButton({ icon, label, onPress, disabled }) {
   );
 }
 
-function GuideCard() {
-  const { settings, setGuideDismissed } = useStudy();
-  const steps = [
-    '勉強する科目を選ぶ',
-    `▶ を押して${settings.workMinutes}分集中`,
-    '終わったら「水やり」',
-    `${WATER_TO_COMPLETE}回で大樹に。森に植えよう`,
-  ];
-  return (
-    <Card title="🔰 使い方">
-      {steps.map((t, i) => (
-        <View key={t} style={styles.guideRow}>
-          <View style={styles.guideNum}>
-            <Text style={styles.guideNumText}>{i + 1}</Text>
-          </View>
-          <Text style={styles.guideText}>{t}</Text>
-        </View>
-      ))}
-      <View style={{ marginTop: 12 }}>
-        <Button label="わかった" size="small" color={colors.break} onPress={() => setGuideDismissed(true)} />
-      </View>
-    </Card>
-  );
-}
-
-function TodoCard() {
-  const { todos, addTodo, toggleTodo, removeTodo, clearDoneTodos } = useStudy();
-  const [text, setText] = useState('');
-  const doneCount = todos.filter((t) => t.done).length;
-
-  const submit = () => {
-    const t = text.trim();
-    if (!t) return;
-    addTodo(t);
-    setText('');
-  };
-
-  return (
-    <Card
-      title={todos.length ? `✅ 今日やること  ${doneCount}/${todos.length}` : '✅ 今日やること'}
-      right={
-        doneCount > 0 && (
-          <Pressable onPress={clearDoneTodos} hitSlop={8}>
-            <Text style={styles.clearDone}>完了を消す</Text>
-          </Pressable>
-        )
-      }
-    >
-      {todos.map((t) => (
-        <View key={t.id} style={styles.todoRow}>
-          <Pressable onPress={() => toggleTodo(t.id)} hitSlop={6} style={styles.todoMain}>
-            <Ionicons
-              name={t.done ? 'checkmark-circle' : 'ellipse-outline'}
-              size={26}
-              color={t.done ? colors.break : colors.faint}
-            />
-            <Text style={[styles.todoText, t.done && styles.todoDone]}>{t.text}</Text>
-          </Pressable>
-          <Pressable onPress={() => removeTodo(t.id)} hitSlop={8}>
-            <Ionicons name="close" size={18} color={colors.faint} />
-          </Pressable>
-        </View>
-      ))}
-      <View style={styles.todoInputRow}>
-        <Field
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={submit}
-          submitBehavior="submit"
-          placeholder="例：英単語 50個"
-          style={styles.todoInput}
-          returnKeyType="done"
-        />
-        <Pressable onPress={submit} style={styles.todoAdd}>
-          <Ionicons name="add" size={24} color="#fff" />
-        </Pressable>
-      </View>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
-  content: {
+  screen: {
+    flex: 1,
     paddingHorizontal: 16,
-    paddingBottom: 32,
+    paddingBottom: 10,
   },
-  header: {
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 10,
   },
   date: {
-    fontSize: 13,
+    fontSize: 15,
     color: colors.sub,
-    fontWeight: '600',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: colors.text,
-    marginTop: 2,
+    fontWeight: '700',
   },
   todayPill: {
-    backgroundColor: colors.card,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
   },
-  todayLabel: {
-    fontSize: 11,
+  todayText: {
+    fontSize: 13,
     color: colors.sub,
     fontWeight: '700',
   },
   todayNum: {
     fontFamily: fonts.number,
-    fontSize: 24,
+    fontSize: 18,
     color: colors.text,
   },
   todayGoal: {
     fontFamily: fonts.numberBold,
-    fontSize: 15,
+    fontSize: 13,
     color: colors.faint,
   },
-  streak: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFF0E0',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 6,
+  subjectsSlot: {
+    height: 46,
   },
-  streakText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#C25E12',
+  middle: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  treeLine: {
+    textAlign: 'center',
+    fontSize: 13,
+    color: colors.sub,
+    fontWeight: '600',
+    marginTop: 8,
   },
   subjects: {
     gap: 8,
     paddingBottom: 12,
-  },
-  hero: {
-    borderRadius: 32,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 18,
-    marginBottom: 14,
   },
   heroTop: {
     alignItems: 'center',
@@ -483,10 +343,6 @@ const styles = StyleSheet.create({
   cycleText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  ringWrap: {
-    alignItems: 'center',
-    marginTop: 14,
   },
   ringInner: {
     borderRadius: 999,
@@ -559,128 +415,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 6,
   },
-  message: {
-    textAlign: 'center',
-    fontSize: 14,
-    color: colors.sub,
-    marginTop: 14,
-    lineHeight: 20,
-  },
   debug: {
     textAlign: 'center',
     color: colors.faint,
     fontSize: 12,
     paddingTop: 8,
-  },
-  stageRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  stageLabel: {
-    fontSize: 12,
-    color: colors.sub,
-    fontWeight: '600',
-  },
-  stageName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
-    marginTop: 2,
-  },
-  nextBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.bg,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  nextEmoji: {
-    fontSize: 26,
-  },
-  nextLabel: {
-    fontSize: 13,
-    color: colors.sub,
-    fontWeight: '600',
-  },
-  nextCount: {
-    fontSize: 15,
-    color: colors.water,
-    fontWeight: '800',
-  },
-  stageCount: {
-    fontSize: 13,
-    color: colors.sub,
-    marginTop: 8,
-  },
-  guideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 5,
-  },
-  guideNum: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.break,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideNumText: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 14,
-    includeFontPadding: false,
-    fontVariant: ['tabular-nums'],
-  },
-  guideText: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.text,
-  },
-  clearDone: {
-    color: colors.water,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  todoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    gap: 8,
-  },
-  todoMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  todoText: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.text,
-  },
-  todoDone: {
-    color: colors.faint,
-    textDecorationLine: 'line-through',
-  },
-  todoInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-  },
-  todoInput: {
-    flex: 1,
-  },
-  todoAdd: {
-    width: 48,
-    borderRadius: 12,
-    backgroundColor: colors.break,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

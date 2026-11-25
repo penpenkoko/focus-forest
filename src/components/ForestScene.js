@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { GrowingTreeGroup } from './GrowingTreeArt';
 
@@ -9,8 +10,13 @@ function rand(seed) {
   return x - Math.floor(x);
 }
 
-// 草原に木が生えている森のイラスト。forest = [{ id, type }]
-export default function ForestScene({ forest }) {
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// 草原に木が生えている森のイラスト。forest = [{ id, type, pos? }]
+// 木はタップすると揺れる。editing のときはドラッグで好きな場所に動かせる（onMove(id, { fx, fy })）
+export default function ForestScene({ forest, editing = false, onMove }) {
   const [width, setWidth] = useState(0);
 
   const perRow = Math.max(4, Math.floor(width / 64));
@@ -20,18 +26,31 @@ export default function ForestScene({ forest }) {
   // 木の位置：奥の列ほど上で小さく、手前ほど下で大きく
   const meadowTop = height * 0.5;
   const meadowBottom = height * 0.93;
+  const meadowSpan = meadowBottom - meadowTop;
+  // 奥行き（0: 奥 → 1: 手前）に合わせた木の大きさ
+  const scaleAt = (y, i) => {
+    const t = clamp((y - meadowTop - 18) / (meadowSpan - 18), 0, 1);
+    return (0.42 + 0.3 * t) * (height / 250) * (0.9 + rand(i + 3) * 0.2) * 0.58;
+  };
   const trees = forest.map((f, i) => {
-    const row = Math.floor(i / perRow);
-    const col = i % perRow;
-    const t = rows === 1 ? 1 : row / (rows - 1); // 0: いちばん奥 → 1: いちばん手前
-    const slot = (width - 40) / perRow;
-    // 列ごとに並び順をずらし、左右にもばらつかせて自然に見せる
-    const order = Array.from({ length: perRow }, (_, k) => k).sort((a, b) => rand(row * 37 + a) - rand(row * 37 + b));
-    const place = order[col];
-    const x = 20 + slot * (place + 0.5) + (rand(i + 1) - 0.5) * slot * 0.6;
-    const y = meadowTop + 18 + t * (meadowBottom - meadowTop - 18) + (rand(i + 7) - 0.5) * 8;
-    const scale = (0.42 + 0.3 * t) * (height / 250) * (0.9 + rand(i + 3) * 0.2);
-    return { ...f, x, y, scale };
+    let x;
+    let y;
+    if (f.pos) {
+      // 自分で動かした木は、その場所に
+      x = f.pos.fx * width;
+      y = meadowTop + f.pos.fy * meadowSpan;
+    } else {
+      const row = Math.floor(i / perRow);
+      const col = i % perRow;
+      const t = rows === 1 ? 1 : row / (rows - 1); // 0: いちばん奥 → 1: いちばん手前
+      const slot = (width - 40) / perRow;
+      // 列ごとに並び順をずらし、左右にもばらつかせて自然に見せる
+      const order = Array.from({ length: perRow }, (_, k) => k).sort((a, b) => rand(row * 37 + a) - rand(row * 37 + b));
+      const place = order[col];
+      x = 20 + slot * (place + 0.5) + (rand(i + 1) - 0.5) * slot * 0.6;
+      y = meadowTop + 18 + t * (meadowSpan - 18) + (rand(i + 7) - 0.5) * 8;
+    }
+    return { ...f, x, y, scale: scaleAt(y, i) };
   });
   // 奥の木から先に描くと、手前の木が上に重なる
   trees.sort((a, b) => a.y - b.y);
@@ -100,12 +119,22 @@ export default function ForestScene({ forest }) {
             </G>
           ))}
 
-          {trees.map((t) => (
-            // 育ちきった木（水やり20回）のイラストを、草原の上に植える
-            <GrowingTreeGroup key={t.id} water={20} type={t.type} x={t.x} y={t.y} scale={t.scale * 0.58} soil={false} />
-          ))}
         </Svg>
       )}
+
+      {width > 0 &&
+        trees.map((t) => (
+          <ForestTree
+            key={t.id}
+            tree={t}
+            editing={editing}
+            onDrop={(x, y) => {
+              const fx = clamp(x / width, 0.04, 0.96);
+              const fy = clamp((y - meadowTop) / meadowSpan, 0.05, 1);
+              onMove?.(t.id, { fx, fy });
+            }}
+          />
+        ))}
 
       {width > 0 && forest.length === 0 && (
         <View style={[styles.emptyOverlay, { top: height * 0.6 }]}>
@@ -113,6 +142,93 @@ export default function ForestScene({ forest }) {
         </View>
       )}
     </View>
+  );
+}
+
+// 森の1本の木。根もと (x, y) を基準に置く
+const BOX_W = 180;
+const BOX_H = 200;
+const BASE = 195; // 箱の上から根もとまで
+function ForestTree({ tree, editing, onDrop }) {
+  const sway = useRef(new Animated.Value(0)).current;
+  const hop = useRef(new Animated.Value(0)).current;
+  const drag = useRef(new Animated.ValueXY()).current;
+  const [dragging, setDragging] = useState(false);
+  const latest = useRef({ tree, editing, onDrop });
+  latest.current = { tree, editing, onDrop };
+
+  const w = BOX_W * tree.scale;
+  const h = BOX_H * tree.scale;
+
+  const playSway = () => {
+    Haptics.selectionAsync().catch(() => {});
+    sway.setValue(0);
+    hop.setValue(0);
+    const native = { useNativeDriver: true };
+    const step = (v, d) => Animated.timing(sway, { toValue: v, duration: d, easing: Easing.inOut(Easing.quad), ...native });
+    Animated.parallel([
+      Animated.sequence([step(1, 140), step(-0.8, 220), step(0.5, 200), step(-0.25, 180), step(0, 160)]),
+      Animated.sequence([
+        Animated.timing(hop, { toValue: 1, duration: 150, easing: Easing.out(Easing.quad), ...native }),
+        Animated.spring(hop, { toValue: 0, friction: 4, tension: 120, ...native }),
+      ]),
+    ]).start();
+  };
+
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => latest.current.editing,
+      onPanResponderTerminationRequest: () => !latest.current.editing,
+      onPanResponderGrant: () => {
+        if (latest.current.editing) {
+          setDragging(true);
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+      },
+      onPanResponderMove: (_, g) => {
+        if (latest.current.editing) drag.setValue({ x: g.dx, y: g.dy });
+      },
+      onPanResponderRelease: (_, g) => {
+        const { tree: t, editing: e, onDrop: drop } = latest.current;
+        setDragging(false);
+        drag.setValue({ x: 0, y: 0 });
+        if (e && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3)) drop(t.x + g.dx, t.y + g.dy);
+        else playSway();
+      },
+      onPanResponderTerminate: () => {
+        setDragging(false);
+        drag.setValue({ x: 0, y: 0 });
+      },
+    })
+  ).current;
+
+  return (
+    <Animated.View
+      {...responder.panHandlers}
+      style={[
+        styles.tree,
+        {
+          left: tree.x - w / 2,
+          top: tree.y - (h * BASE) / BOX_H,
+          width: w,
+          height: h,
+          zIndex: dragging ? 9999 : Math.round(tree.y),
+          transformOrigin: 'bottom',
+          transform: [
+            { translateX: drag.x },
+            { translateY: Animated.add(drag.y, hop.interpolate({ inputRange: [0, 1], outputRange: [0, -8] })) },
+            { scale: dragging ? 1.12 : 1 },
+            { rotate: sway.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] }) },
+          ],
+        },
+        editing && !dragging && styles.treeEditing,
+      ]}
+    >
+      <Svg width={w} height={h} viewBox={`${-BOX_W / 2} ${-BASE} ${BOX_W} ${BOX_H}`}>
+        <GrowingTreeGroup water={20} type={tree.type} id={`ft-${tree.id}`} soil={false} />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -131,6 +247,12 @@ const styles = StyleSheet.create({
   wrap: {
     borderRadius: 20,
     overflow: 'hidden',
+  },
+  tree: {
+    position: 'absolute',
+  },
+  treeEditing: {
+    opacity: 0.85,
   },
   emptyOverlay: {
     position: 'absolute',

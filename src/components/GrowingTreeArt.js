@@ -424,10 +424,11 @@ export function GrowingTreeGroup({ water, type = 'oak', x = 0, y = 0, scale = 1,
   );
 }
 
-// 単体で表示する用。小さいうちは近くから、育つほど引いて全体を見せる
+// 単体で表示する用。種と芽は少し近くから見せ、木になってからは同じ距離で見せる
+// （引いて見せると大きさが変わらず「育っていない」ように見えるため）
 export default function GrowingTreeArt({ water, type = 'oak', width, height }) {
   const w = Math.max(0, Math.min(WATER_TO_COMPLETE, water));
-  const zoom = w === 0 ? 3.2 : w <= 5 ? 2.4 - (w - 1) * 0.18 : 1.45 - ((w - 6) / (WATER_TO_COMPLETE - 6)) * 0.45;
+  const zoom = w === 0 ? 2.2 : w <= 5 ? 1.6 - (w - 1) * 0.1 : 1;
   const vw = 200 / zoom;
   const vh = (vw * height) / width;
   return (

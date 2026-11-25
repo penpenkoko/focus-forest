@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useStudy } from '../../state/StudyContext';
 import { Card, ProgressBar, ScreenHeader } from '../../components/ui';
 import TreeView from '../../components/TreeView';
@@ -13,7 +14,8 @@ function shortDate(ms) {
 }
 
 export default function ForestScreen() {
-  const { tree, forest } = useStudy();
+  const { tree, forest, moveForestTree } = useStudy();
+  const [editing, setEditing] = useState(false);
   const stage = getStage(tree.water, tree.type);
   const counts = TREE_TYPES.map((t) => ({ ...t, count: forest.filter((f) => f.type === t.id).length })).filter(
     (t) => t.count > 0
@@ -21,7 +23,7 @@ export default function ForestScreen() {
   const latest = forest.at(-1);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} scrollEnabled={!editing}>
       <ScreenHeader
         title="わたしの森"
         subtitle="育てきった木がここに植えられます"
@@ -32,7 +34,21 @@ export default function ForestScreen() {
         }
       />
 
-      <ForestScene forest={forest} />
+      <ForestScene forest={forest} editing={editing} onMove={moveForestTree} />
+
+      {forest.length > 0 && (
+        <View style={styles.editRow}>
+          <Text style={styles.editHint}>
+            {editing ? '✋ 木をドラッグして、好きな場所に植えかえよう' : '👆 木をタップすると揺れます'}
+          </Text>
+          <Pressable
+            onPress={() => setEditing((e) => !e)}
+            style={({ pressed }) => [styles.editBtn, editing && styles.editBtnOn, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={[styles.editBtnText, editing && { color: '#fff' }]}>{editing ? '✓ 完了' : '並べかえ'}</Text>
+          </Pressable>
+        </View>
+      )}
 
       {counts.length > 0 && (
         <View style={styles.chips}>
@@ -80,6 +96,34 @@ const styles = StyleSheet.create({
     fontFamily: fonts.number,
     fontSize: 28,
     color: colors.break,
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 10,
+  },
+  editHint: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.sub,
+    fontWeight: '600',
+  },
+  editBtn: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colors.break,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  editBtnOn: {
+    backgroundColor: colors.break,
+  },
+  editBtnText: {
+    color: colors.break,
+    fontWeight: '800',
+    fontSize: 14,
   },
   chips: {
     flexDirection: 'row',

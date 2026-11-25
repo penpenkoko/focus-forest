@@ -229,6 +229,10 @@ export function StudyProvider({ children }) {
       vibrate('success');
       setData(next);
     },
+    // 森の木を好きな場所に動かす。pos = { fx, fy }（森の幅・草原の高さに対する割合 0〜1）
+    moveForestTree(id, pos) {
+      update((d) => ({ forest: d.forest.map((t) => (t.id === id ? { ...t, pos } : t)) }));
+    },
     setTreeType(type) {
       update((d) => ({ tree: { ...d.tree, type } }));
     },
