@@ -218,6 +218,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
   },
   stepper: {

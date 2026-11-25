@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStudy } from '../../state/StudyContext';
@@ -135,10 +135,12 @@ export default function TimerScreen() {
   // ---- 縦向き：スクロールしない1画面。必要なものだけ ----
   // 真ん中の空きの高さに、輪・残り時間・その下の文字がちょうど収まる大きさを計算する
   // （文字の高さはフォントの大きさのおよそ1.4倍。余白とその下の小さな文字のぶんも確保）
-  const digits = Math.max(40, Math.min(digitSize, Math.floor(middleHeight * 0.15)));
+  const digits = Math.max(34, Math.min(digitSize, Math.floor(middleHeight * 0.15)));
   const textBlock = Math.ceil(digits * 1.4) + 50;
   const ringMax = Math.min(width - 72, 300);
-  const ring = Math.max(96, Math.min(ringMax, middleHeight - textBlock - 12));
+  const ring = Math.min(ringMax, middleHeight - textBlock - 12);
+  // 小さすぎる画面では輪を出さず、残り時間だけ見せる（重なり防止）
+  const showRing = ring >= 90;
   return (
     <View style={[styles.screen, { backgroundColor: mode.tint, paddingTop: insets.top + 8 }]}>
       <View style={styles.topBar}>
@@ -155,7 +157,8 @@ export default function TimerScreen() {
 
       <View style={styles.subjectsSlot}>
         {isWork && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subjects}>
+          // 横にはみ出して見切れないよう、入りきらない科目は次の行に折り返す
+          <View style={styles.subjects}>
             {subjects.map((s) => (
               <View key={s.id} style={!canChangeSubject && s.id !== currentSubjectId && { opacity: 0.4 }}>
                 <Chip
@@ -166,7 +169,7 @@ export default function TimerScreen() {
                 />
               </View>
             ))}
-          </ScrollView>
+          </View>
         )}
       </View>
 
@@ -176,11 +179,13 @@ export default function TimerScreen() {
         style={[styles.middle, !middleHeight && { opacity: 0 }]}
         onLayout={(e) => setMiddleHeight(Math.round(e.nativeEvent.layout.height))}
       >
-        <ProgressRing size={ring} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
-          <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
-            <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
-          </View>
-        </ProgressRing>
+        {showRing && (
+          <ProgressRing size={ring} stroke={8} progress={progress} color={mode.color} trackColor={mode.soft}>
+            <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
+              <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
+            </View>
+          </ProgressRing>
+        )}
         <TimeDigits seconds={remaining} color={colors.text} size={digits} />
         <Text style={[styles.timeSub, { color: mode.color }]} numberOfLines={1}>
           {sub}
@@ -291,7 +296,8 @@ const styles = StyleSheet.create({
     color: colors.faint,
   },
   subjectsSlot: {
-    height: 46,
+    minHeight: 38,
+    marginBottom: 10,
   },
   middle: {
     flex: 1,
@@ -306,8 +312,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   subjects: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
-    paddingBottom: 12,
   },
   heroTop: {
     alignItems: 'center',
