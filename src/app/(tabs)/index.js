@@ -133,9 +133,12 @@ export default function TimerScreen() {
   }
 
   // ---- 縦向き：スクロールしない1画面。必要なものだけ ----
+  // 真ん中の空きの高さに、輪・残り時間・その下の文字がちょうど収まる大きさを計算する
+  // （文字の高さはフォントの大きさのおよそ1.4倍。余白とその下の小さな文字のぶんも確保）
+  const digits = Math.max(40, Math.min(digitSize, Math.floor(middleHeight * 0.15)));
+  const textBlock = Math.ceil(digits * 1.4) + 50;
   const ringMax = Math.min(width - 72, 300);
-  const ringFit = middleHeight ? middleHeight - digitSize - 44 : ringMax;
-  const ring = Math.max(120, Math.min(ringMax, ringFit));
+  const ring = Math.max(96, Math.min(ringMax, middleHeight - textBlock - 12));
   return (
     <View style={[styles.screen, { backgroundColor: mode.tint, paddingTop: insets.top + 8 }]}>
       <View style={styles.topBar}>
@@ -169,14 +172,19 @@ export default function TimerScreen() {
 
       {modeInfo}
 
-      <View style={styles.middle} onLayout={(e) => setMiddleHeight(Math.round(e.nativeEvent.layout.height))}>
+      <View
+        style={[styles.middle, !middleHeight && { opacity: 0 }]}
+        onLayout={(e) => setMiddleHeight(Math.round(e.nativeEvent.layout.height))}
+      >
         <ProgressRing size={ring} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
           <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
             <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
           </View>
         </ProgressRing>
-        <TimeDigits seconds={remaining} color={colors.text} size={digitSize} />
-        <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
+        <TimeDigits seconds={remaining} color={colors.text} size={digits} />
+        <Text style={[styles.timeSub, { color: mode.color }]} numberOfLines={1}>
+          {sub}
+        </Text>
       </View>
 
       {controls}
