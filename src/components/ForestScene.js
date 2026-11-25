@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { GrowingTreeGroup } from './GrowingTreeArt';
@@ -17,8 +18,14 @@ function clamp(v, min, max) {
 
 // 草原に木が生えている森のイラスト。forest = [{ id, type, pos? }]
 // 木はタップすると揺れる。editing のときはドラッグで好きな場所に動かせる（onMove(id, { fx, fy })）
+// 木が増えると森が横に広がり、左右にスクロールして見られる
 export default function ForestScene({ forest, editing = false, onMove }) {
-  const [width, setWidth] = useState(0);
+  const [viewWidth, setViewWidth] = useState(0);
+  const [hintVisible, setHintVisible] = useState(true);
+
+  // 森の横幅：画面に入りきらないほど木が多ければ、横に長くする（3列くらいに並ぶ幅）
+  const width = viewWidth ? Math.max(viewWidth, Math.ceil(forest.length / 3) * 70 + 40) : 0;
+  const scrollable = width > viewWidth + 4;
 
   const perRow = Math.max(4, Math.floor(width / 64));
   const rows = Math.max(1, Math.ceil(forest.length / perRow));
@@ -68,8 +75,17 @@ export default function ForestScene({ forest, editing = false, onMove }) {
   }));
 
   return (
-    <View style={styles.wrap} onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+    <View style={styles.wrap} onLayout={(e) => setViewWidth(Math.round(e.nativeEvent.layout.width))}>
       {width > 0 && (
+      <ScrollView
+        horizontal
+        scrollEnabled={!editing}
+        showsHorizontalScrollIndicator={scrollable}
+        bounces={false}
+        scrollEventThrottle={64}
+        onScroll={(e) => hintVisible && e.nativeEvent.contentOffset.x > 20 && setHintVisible(false)}
+      >
+      <View style={{ width, height }}>
         <Svg width={width} height={height}>
           <Defs>
             <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -99,14 +115,8 @@ export default function ForestScene({ forest, editing = false, onMove }) {
             </LinearGradient>
           </Defs>
           {/* 奥の丘と手前の草原 */}
-          <Path
-            d={`M0 ${height * 0.42} Q${width * 0.25} ${height * 0.3} ${width * 0.55} ${height * 0.4} T${width} ${height * 0.36} L${width} ${height} L0 ${height} Z`}
-            fill="url(#hillBack)"
-          />
-          <Path
-            d={`M0 ${meadowTop + 4} Q${width * 0.5} ${meadowTop - 18} ${width} ${meadowTop + 6} L${width} ${height} L0 ${height} Z`}
-            fill="url(#meadow)"
-          />
+          <Path d={wavePath(width, height, height * 0.4, height * 0.07, 260)} fill="url(#hillBack)" />
+          <Path d={wavePath(width, height, meadowTop + 2, 11, Math.max(viewWidth, 300))} fill="url(#meadow)" />
 
           {tufts.map((g, i) => (
             <Path
@@ -146,13 +156,36 @@ export default function ForestScene({ forest, editing = false, onMove }) {
         <MeadowMotion width={width} meadowTop={meadowTop} meadowBottom={meadowBottom} trees={trees} />
       )}
 
+      </View>
+      </ScrollView>
+      )}
+
       {width > 0 && forest.length === 0 && (
         <View style={[styles.emptyOverlay, { top: height * 0.6 }]}>
           <Text style={styles.emptyText}>ここに あなたの森ができます 🌱</Text>
         </View>
       )}
+
+      {scrollable && hintVisible && !editing && (
+        <View pointerEvents="none" style={styles.panHint}>
+          <Ionicons name="swap-horizontal" size={14} color="#fff" />
+          <Text style={styles.panHintText}>左右にスワイプして森を見る</Text>
+        </View>
+      )}
     </View>
   );
+}
+
+// 横に長い丘の形（period ピクセルごとに、ゆるやかな山と谷をくり返す）
+function wavePath(width, height, baseY, amp, period) {
+  let d = `M0 ${baseY}`;
+  const half = period / 2;
+  for (let x = 0, i = 0; x < width; x += half, i += 1) {
+    const cx = x + half / 2;
+    const cy = baseY + (i % 2 === 0 ? -amp : amp * 0.6) * (0.8 + rand(i + 900) * 0.4);
+    d += ` Q${cx} ${cy} ${Math.min(width, x + half)} ${baseY}`;
+  }
+  return `${d} L${width} ${height} L0 ${height} Z`;
 }
 
 // 森の1本の木。根もと (x, y) を基準に置く
@@ -279,6 +312,23 @@ const styles = StyleSheet.create({
   },
   treeEditing: {
     opacity: 0.85,
+  },
+  panHint: {
+    position: 'absolute',
+    bottom: 10,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(27,29,26,0.55)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  panHintText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyOverlay: {
     position: 'absolute',
