@@ -210,13 +210,20 @@ export default function TimerScreen() {
             const on = settings.timerStyle === key;
             return (
               <Pressable key={key} onPress={() => setStyle(key)} style={[styles.segmentItem, on && styles.segmentOn]}>
-                <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{label}</Text>
+                <Text
+                  style={[styles.segmentText, on && styles.segmentTextOn]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
+                  {label}
+                </Text>
               </Pressable>
             );
           })}
         </View>
         <View style={styles.todayPill}>
-          <Text style={styles.todayText}>
+          <Text style={styles.todayText} numberOfLines={1}>
             {goalDone ? '達成 ' : '今日 '}<Text style={styles.todayNum}>{today.sets}</Text>
             <Text style={styles.todayGoal}>/{settings.dailyGoal}</Text>
           </Text>
@@ -351,6 +358,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     marginBottom: 10,
   },
   date: {
@@ -359,13 +367,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   segment: {
+    flexShrink: 1,
     flexDirection: 'row',
     backgroundColor: colors.track,
     borderRadius: 10,
     padding: 2,
   },
   segmentItem: {
-    paddingHorizontal: 12,
+    flexShrink: 1,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
@@ -399,6 +409,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   todayPill: {
+    flexShrink: 0,
     backgroundColor: colors.bg,
     borderRadius: 16,
     paddingHorizontal: 12,
