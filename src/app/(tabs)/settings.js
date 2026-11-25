@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
-import { Card, Chip, PremiumTag, Row, ScreenHeader, Stepper } from '../../components/ui';
+import { Button, Card, Chip, PremiumTag, Row, ScreenHeader, Stepper } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { FREE_SUBJECT_LIMIT, TIME_PRESETS } from '../../lib/config';
@@ -130,6 +130,30 @@ export default function SettingsScreen() {
         <Row label="タイマー中は画面を消さない" right={<Switch value={settings.keepAwake} onValueChange={(v) => updateSettings({ keepAwake: v })} />} last />
       </Card>
 
+      <Card title="毎日のリマインダー">
+        <Row
+          label="勉強の時間をお知らせ"
+          sub="毎日決まった時刻に通知します"
+          right={<Switch value={settings.reminder} onValueChange={(v) => updateSettings({ reminder: v })} />}
+          last={!settings.reminder}
+        />
+        {settings.reminder && (
+          <>
+            <Row
+              label="時"
+              right={<Stepper value={settings.reminderHour} min={0} max={23} unit="時" onChange={(v) => updateSettings({ reminderHour: v })} />}
+            />
+            <Row
+              label="分"
+              right={<Stepper value={settings.reminderMinute} min={0} max={45} step={15} unit="分" onChange={(v) => updateSettings({ reminderMinute: v })} />}
+              last
+            />
+          </>
+        )}
+      </Card>
+
+      <BackupCard />
+
       <Card title="⭐ プレミアム">
         <Row
           label={premium ? 'プレミアム利用中 🎉' : 'プレミアムについて'}
@@ -144,17 +168,72 @@ export default function SettingsScreen() {
 
       <Card title="🗂️ その他">
         <Row
-          label="使い方をもう一度表示"
-          sub="タイマー画面にガイドが出ます"
-          onPress={() => {
-            study.setGuideDismissed(false);
-            router.navigate('/');
-          }}
-          right={<Ionicons name="help-circle-outline" size={20} color={colors.faint} />}
+          label="教材の管理"
+          sub="参考書・問題集の登録と進み具合"
+          onPress={() => router.push('/materials')}
+          right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
         />
         <Row label="すべての記録を消す" onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
       </Card>
     </KeyboardAwareScroll>
+  );
+}
+
+// データのバックアップ（機種変更のときなどに使う）
+function BackupCard() {
+  const { exportData, importData } = useStudy();
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const share = async () => {
+    try {
+      await Share.share({ message: exportData() });
+    } catch {
+      Alert.alert('書き出せませんでした');
+    }
+  };
+
+  const load = () => {
+    Alert.alert('データを読み込みますか？', 'いまの記録は、読み込んだデータで置きかわります', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '読み込む',
+        style: 'destructive',
+        onPress: () => {
+          if (importData(text.trim())) {
+            setText('');
+            setOpen(false);
+            Alert.alert('読み込みました');
+          } else {
+            Alert.alert('読み込めませんでした', '書き出したデータをすべてそのまま貼り付けてください');
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <Card title="バックアップ">
+      <Row
+        label="データを書き出す"
+        sub="メモやメールに保存できます"
+        onPress={share}
+        right={<Ionicons name="share-outline" size={18} color={colors.faint} />}
+      />
+      <Row
+        label="データを読み込む"
+        sub="書き出したデータを貼り付けて戻します"
+        onPress={() => setOpen((o) => !o)}
+        right={<Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />}
+        last={!open}
+      />
+      {open && (
+        <View style={{ gap: 10, marginTop: 10 }}>
+          <Field value={text} onChangeText={setText} placeholder="ここに貼り付け" multiline />
+          <Button label="読み込む" size="small" onPress={load} disabled={!text.trim()} />
+        </View>
+      )}
+    </Card>
   );
 }
 

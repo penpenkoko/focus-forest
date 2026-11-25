@@ -5,7 +5,13 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { DEFAULT_SETTINGS, DEFAULT_SUBJECTS, WATER_TO_COMPLETE } from '../lib/config';
 import { SUBJECT_COLORS } from '../lib/theme';
 import { loadState, saveState } from '../lib/storage';
-import { cancelTimerEnd, ensureNotificationPermission, scheduleTimerEnd } from '../lib/notifications';
+import {
+  cancelDailyReminder,
+  cancelTimerEnd,
+  ensureNotificationPermission,
+  scheduleDailyReminder,
+  scheduleTimerEnd,
+} from '../lib/notifications';
 import { dayKey } from '../lib/stats';
 import { earnedBadgeIds } from '../lib/badges';
 import { randomBreakMessage } from '../lib/messages';
@@ -20,7 +26,11 @@ const INITIAL = {
   timer: { mode: 'work', status: 'idle', endAt: null, pausedRemaining: null, cycle: 0 },
   tree: { water: 0, type: 'oak' },
   forest: [], // 育てきった木 [{ id, type, completedAt }]
-  sessions: [], // 勉強記録 [{ id, at, date, minutes, subjectId, manual? }]
+  sessions: [], // 勉強記録 [{ id, at, date, minutes, subjectId, materialId?, memo?, kind?: 'stopwatch', manual? }]
+  materials: [], // 教材 [{ id, name, subjectId, totalPages, page, createdAt, done? }]
+  currentMaterialId: null,
+  // ストップウォッチ（ポモドーロではなく、好きな長さで測る）
+  stopwatch: { status: 'idle', startedAt: null, elapsed: 0 }, // elapsed: 一時停止までにたまった秒数
   subjects: DEFAULT_SUBJECTS,
   currentSubjectId: DEFAULT_SUBJECTS[0].id,
   todos: [], // 今日やること [{ id, text, done }]
@@ -36,6 +46,7 @@ function mergeSaved(saved) {
     settings: { ...DEFAULT_SETTINGS, ...saved.settings },
     timer: { ...INITIAL.timer, ...saved.timer },
     tree: { ...INITIAL.tree, ...saved.tree },
+    stopwatch: { ...INITIAL.stopwatch, ...saved.stopwatch },
   };
 }
 
@@ -43,6 +54,17 @@ export function durationOf(mode, settings) {
   if (mode === 'work') return settings.workMinutes * 60;
   if (mode === 'break') return settings.breakMinutes * 60;
   return settings.longBreakMinutes * 60;
+}
+
+// いま選んでいる教材（いまの科目のものだけ）
+function currentMaterialOf(d) {
+  const m = d.materials?.find((x) => x.id === d.currentMaterialId);
+  return m && m.subjectId === d.currentSubjectId && !m.done ? m.id : null;
+}
+
+// ストップウォッチの経過秒数
+export function stopwatchSeconds(sw, now = Date.now()) {
+  return sw.status === 'running' ? sw.elapsed + Math.floor((now - sw.startedAt) / 1000) : sw.elapsed;
 }
 
 function newId() {
@@ -93,11 +115,11 @@ export function StudyProvider({ children }) {
 
   // タイマーが動いている間だけ、時計を進める
   useEffect(() => {
-    if (timer.status !== 'running') return;
+    if (timer.status !== 'running' && data.stopwatch.status !== 'running') return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [timer.status]);
+  }, [timer.status, data.stopwatch.status]);
 
   // アプリに戻ってきたらすぐ時計を合わせる
   useEffect(() => {
@@ -107,14 +129,21 @@ export function StudyProvider({ children }) {
     return () => sub.remove();
   }, []);
 
+  // 毎日のリマインダー通知を、設定に合わせて予約・取り消しする
+  useEffect(() => {
+    if (!loaded) return;
+    if (settings.reminder) scheduleDailyReminder(settings.reminderHour, settings.reminderMinute);
+    else cancelDailyReminder();
+  }, [loaded, settings.reminder, settings.reminderHour, settings.reminderMinute]);
+
   // タイマー中は画面を消さない
   useEffect(() => {
-    if (timer.status !== 'running' || !settings.keepAwake) return;
+    if ((timer.status !== 'running' && data.stopwatch.status !== 'running') || !settings.keepAwake) return;
     activateKeepAwakeAsync('timer').catch(() => {});
     return () => {
       deactivateKeepAwake('timer').catch(() => {});
     };
-  }, [timer.status, settings.keepAwake]);
+  }, [timer.status, data.stopwatch.status, settings.keepAwake]);
 
   const vibrate = (kind) => {
     if (!dataRef.current.settings.haptics) return;
@@ -189,6 +218,7 @@ export function StudyProvider({ children }) {
         date: dayKey(),
         minutes: d.settings.workMinutes,
         subjectId: d.currentSubjectId,
+        materialId: currentMaterialOf(d),
       };
       const cycle = d.timer.cycle + 1;
       const mode = cycle % d.settings.setsBeforeLongBreak === 0 ? 'longBreak' : 'break';
@@ -216,6 +246,91 @@ export function StudyProvider({ children }) {
       setTimer({ status: 'running', endAt: Date.now() + 3000, pausedRemaining: null });
     },
 
+    // ---- ストップウォッチ ----
+    stopwatchStart() {
+      vibrate('light');
+      update((d) => ({ stopwatch: { ...d.stopwatch, status: 'running', startedAt: Date.now() } }));
+    },
+    stopwatchPause() {
+      update((d) => ({ stopwatch: { status: 'paused', startedAt: null, elapsed: stopwatchSeconds(d.stopwatch) } }));
+    },
+    stopwatchReset() {
+      update(() => ({ stopwatch: INITIAL.stopwatch }));
+    },
+    // 終了して記録する。1セット分の時間ごとに木に水やり。記録した分数を返す
+    stopwatchFinish() {
+      const d = dataRef.current;
+      const minutes = Math.round(stopwatchSeconds(d.stopwatch) / 60);
+      if (minutes < 1) {
+        update(() => ({ stopwatch: INITIAL.stopwatch }));
+        return 0;
+      }
+      const session = {
+        id: newId(),
+        at: Date.now(),
+        date: dayKey(),
+        minutes,
+        subjectId: d.currentSubjectId,
+        materialId: currentMaterialOf(d),
+        kind: 'stopwatch',
+      };
+      const waters = Math.floor(minutes / d.settings.workMinutes);
+      const next = {
+        ...d,
+        sessions: [...d.sessions, session],
+        stopwatch: INITIAL.stopwatch,
+        tree: { ...d.tree, water: Math.min(WATER_TO_COMPLETE, d.tree.water + waters) },
+      };
+      const badges = checkNewBadges(d, next);
+      const before = getStage(d.tree.water, d.tree.type);
+      const after = getStage(next.tree.water, next.tree.type);
+      if (before.name !== after.name) {
+        setCelebration({ kind: 'stage', stage: after, water: next.tree.water, type: next.tree.type, badges });
+      } else if (badges.length) setCelebration({ kind: 'badge', badges });
+      vibrate('success');
+      setData(next);
+      return minutes;
+    },
+
+    // ---- 教材 ----
+    addMaterial({ name, subjectId, totalPages }) {
+      const id = newId();
+      update((d) => ({
+        materials: [...d.materials, { id, name, subjectId, totalPages: totalPages || 0, page: 0, createdAt: Date.now() }],
+      }));
+      return id;
+    },
+    updateMaterial(id, patch) {
+      update((d) => ({ materials: d.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
+    },
+    removeMaterial(id) {
+      update((d) => ({
+        materials: d.materials.filter((m) => m.id !== id),
+        currentMaterialId: d.currentMaterialId === id ? null : d.currentMaterialId,
+      }));
+    },
+    selectMaterial(id) {
+      update(() => ({ currentMaterialId: id }));
+    },
+
+    // ---- バックアップ ----
+    exportData() {
+      return JSON.stringify({ app: 'benkyo-no-ki', version: 1, exportedAt: Date.now(), data: dataRef.current });
+    },
+    // 書き出したデータを読み込む。成功したら true
+    importData(text) {
+      try {
+        const parsed = JSON.parse(text);
+        const saved = parsed?.data ?? parsed;
+        if (!saved || !Array.isArray(saved.sessions)) return false;
+        cancelTimerEnd();
+        setData(mergeSaved(saved));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     // ---- 木と森 ----
     plantTree() {
       const d = dataRef.current;
@@ -239,7 +354,11 @@ export function StudyProvider({ children }) {
 
     // ---- 科目 ----
     selectSubject(id) {
-      update(() => ({ currentSubjectId: id }));
+      update((d) => {
+        // 教材はその科目のものだけ選べる
+        const m = d.materials.find((x) => x.id === d.currentMaterialId);
+        return { currentSubjectId: id, currentMaterialId: m?.subjectId === id ? m.id : null };
+      });
     },
     addSubject(name) {
       update((d) => ({
@@ -258,11 +377,14 @@ export function StudyProvider({ children }) {
     },
 
     // ---- 記録 ----
-    addManualSession(date, minutes, subjectId) {
+    addManualSession(date, minutes, subjectId, extra = {}) {
       const at = new Date(`${date}T12:00:00`).getTime();
       update((d) => ({
-        sessions: [...d.sessions, { id: newId(), at, date, minutes, subjectId, manual: true }],
+        sessions: [...d.sessions, { id: newId(), at, date, minutes, subjectId, manual: true, ...extra }],
       }));
+    },
+    updateSession(id, patch) {
+      update((d) => ({ sessions: d.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
     },
     removeSession(id) {
       update((d) => ({ sessions: d.sessions.filter((s) => s.id !== id) }));
@@ -317,6 +439,7 @@ export function StudyProvider({ children }) {
   const value = {
     ...data,
     remaining,
+    stopwatchElapsed: stopwatchSeconds(data.stopwatch, now),
     totalSeconds: durationOf(timer.mode, settings),
     breakMessage,
     newBadges,

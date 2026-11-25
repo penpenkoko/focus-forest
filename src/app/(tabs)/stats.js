@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { KeyboardAwareScroll } from '../../components/KeyboardAware';
+import TodoCard from '../../components/TodoCard';
+import { MaterialsCard, RecentSessionsCard, SubjectDonut, WeekReportCard } from '../../components/Reports';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Card, Chip, ScreenHeader } from '../../components/ui';
 import { DailyGoalCard, ExamCard, WeeklyGoalCard } from '../../components/GoalCards';
-import { BarChart, SubjectBars } from '../../components/Charts';
+import { BarChart } from '../../components/Charts';
 import { colors, fonts } from '../../lib/theme';
 import { currentStreak, formatHoursShort, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
 import { BADGES, earnedBadgeIds } from '../../lib/badges';
@@ -25,11 +28,12 @@ export default function StatsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <ScreenHeader title="目標・記録" subtitle="目標の進み具合と、これまでの勉強" />
       <DailyGoalCard sessions={sessions} settings={settings} />
       <WeeklyGoalCard sessions={sessions} settings={settings} />
       <ExamCard exam={study.exam} sessions={sessions} />
+      <WeekReportCard />
 
       <View style={styles.tiles}>
         <Tile emoji="⏱️" label="今日" value={formatHoursShort(today.minutes)} />
@@ -59,8 +63,12 @@ export default function StatsScreen() {
           </View>
         }
       >
-        <SubjectBars items={minutesBySubject(sessions, subjects, subjectRange || undefined)} />
+        <SubjectDonut items={minutesBySubject(sessions, subjects, subjectRange || undefined)} />
       </Card>
+
+      <RecentSessionsCard />
+      <MaterialsCard />
+      <TodoCard />
 
       <Card title={`🏅 バッジ  ${earned.length} / ${BADGES.length}`}>
         <View style={styles.badges}>
@@ -82,7 +90,7 @@ export default function StatsScreen() {
           })}
         </View>
       </Card>
-    </ScrollView>
+    </KeyboardAwareScroll>
   );
 }
 

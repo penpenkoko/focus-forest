@@ -29,6 +29,8 @@ export default function RootLayout() {
         <Stack.Screen name="premium" options={{ presentation: 'modal', title: 'プレミアム' }} />
         <Stack.Screen name="exam" options={{ presentation: 'modal', title: '試験日・目標日' }} />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal', title: '' }} />
+        <Stack.Screen name="session/[id]" options={{ presentation: 'modal', title: '記録' }} />
+        <Stack.Screen name="materials" options={{ presentation: 'modal', title: '教材' }} />
       </Stack>
       <Celebration />
     </StudyProvider>

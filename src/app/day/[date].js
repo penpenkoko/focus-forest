@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, Stepper } from '../../components/ui';
 import { SubjectBars } from '../../components/Charts';
@@ -59,15 +59,23 @@ export default function DayScreen() {
         {sessions.map((s) => {
           const subject = subjects.find((x) => x.id === s.subjectId);
           return (
-            <View key={s.id} style={styles.sessionRow}>
+            // タップすると、時間・教材・メモを直せる
+            <Pressable key={s.id} style={styles.sessionRow} onPress={() => router.push(`/session/${s.id}`)}>
               <Text style={styles.sessionTime}>{s.manual ? '手動' : formatClock(new Date(s.at))}</Text>
               <View style={[styles.swatch, { backgroundColor: subject?.color ?? colors.faint }]} />
-              <Text style={styles.sessionSubject}>{subject?.name ?? '削除した科目'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sessionSubject}>{subject?.name ?? '削除した科目'}</Text>
+                {s.memo ? (
+                  <Text style={styles.sessionMemo} numberOfLines={1}>
+                    {s.memo}
+                  </Text>
+                ) : null}
+              </View>
               <Text style={styles.sessionMin}>{s.minutes}分</Text>
               <Pressable onPress={() => removeSession(s)} hitSlop={8}>
                 <Ionicons name="trash-outline" size={18} color={colors.faint} />
               </Pressable>
-            </View>
+            </Pressable>
           );
         })}
       </Card>
@@ -161,6 +169,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     color: colors.text,
+  },
+  sessionMemo: {
+    fontSize: 12,
+    color: colors.sub,
+    marginTop: 2,
   },
   sessionMin: {
     fontSize: 15,

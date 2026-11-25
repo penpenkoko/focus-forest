@@ -10,6 +10,10 @@ export const DEFAULT_SETTINGS = {
   notifications: true,
   haptics: true,
   keepAwake: true, // タイマー中は画面を消さない
+  timerStyle: 'pomodoro', // 'pomodoro'（決まった時間）か 'stopwatch'（自由に測る）
+  reminder: false, // 毎日決まった時刻に「勉強しよう」と通知する
+  reminderHour: 20,
+  reminderMinute: 0,
 };
 
 // 無料で選べる時間のプリセット
