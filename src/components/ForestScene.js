@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { GrowingTreeGroup } from './GrowingTreeArt';
+import { MeadowMotion, SkyMotion } from './ForestMotion';
 
 // いつも同じ配置になる「なんちゃって乱数」（0〜1）
 function rand(seed) {
@@ -75,6 +76,19 @@ export default function ForestScene({ forest, editing = false, onMove }) {
               <Stop offset="0" stopColor="#A9DBF7" />
               <Stop offset="1" stopColor="#E9F6FC" />
             </LinearGradient>
+          </Defs>
+
+          {/* 空（太陽・雲・鳥は ForestMotion で動かす） */}
+          <Rect x="0" y="0" width={width} height={height} fill="url(#sky)" />
+
+        </Svg>
+      )}
+
+      {width > 0 && <SkyMotion width={width} height={height} />}
+
+      {width > 0 && (
+        <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Defs>
             <LinearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#B6DE96" />
               <Stop offset="1" stopColor="#9FD07E" />
@@ -84,14 +98,6 @@ export default function ForestScene({ forest, editing = false, onMove }) {
               <Stop offset="1" stopColor="#6FB451" />
             </LinearGradient>
           </Defs>
-
-          {/* 空・太陽・雲 */}
-          <Rect x="0" y="0" width={width} height={height} fill="url(#sky)" />
-          <Circle cx={width * 0.84} cy={height * 0.17} r="30" fill="#FFE68A" opacity="0.35" />
-          <Circle cx={width * 0.84} cy={height * 0.17} r="19" fill="#FFD65A" />
-          <Cloud x={width * 0.18} y={height * 0.15} s={1} />
-          <Cloud x={width * 0.55} y={height * 0.09} s={0.75} />
-
           {/* 奥の丘と手前の草原 */}
           <Path
             d={`M0 ${height * 0.42} Q${width * 0.25} ${height * 0.3} ${width * 0.55} ${height * 0.4} T${width} ${height * 0.36} L${width} ${height} L0 ${height} Z`}
@@ -136,6 +142,10 @@ export default function ForestScene({ forest, editing = false, onMove }) {
           />
         ))}
 
+      {width > 0 && !editing && (
+        <MeadowMotion width={width} meadowTop={meadowTop} meadowBottom={meadowBottom} trees={trees} />
+      )}
+
       {width > 0 && forest.length === 0 && (
         <View style={[styles.emptyOverlay, { top: height * 0.6 }]}>
           <Text style={styles.emptyText}>ここに あなたの森ができます 🌱</Text>
@@ -151,8 +161,29 @@ const BOX_H = 200;
 const BASE = 195; // 箱の上から根もとまで
 function ForestTree({ tree, editing, onDrop }) {
   const sway = useRef(new Animated.Value(0)).current;
+  const breeze = useRef(new Animated.Value(0)).current; // そよ風のゆれ（いつも動いている）
   const hop = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.ValueXY()).current;
+
+  // 木ごとに少しずつ違う速さでゆらす
+  useEffect(() => {
+    const seed = [...String(tree.id)].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const period = 2600 + (seed % 7) * 220;
+    const native = { useNativeDriver: true };
+    const ease = Easing.inOut(Easing.sin);
+    const anim = Animated.sequence([
+      Animated.delay((seed % 5) * 300),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(breeze, { toValue: 1, duration: period / 2, easing: ease, ...native }),
+          Animated.timing(breeze, { toValue: -1, duration: period, easing: ease, ...native }),
+          Animated.timing(breeze, { toValue: 0, duration: period / 2, easing: ease, ...native }),
+        ])
+      ),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [breeze, tree.id]);
   const [dragging, setDragging] = useState(false);
   const latest = useRef({ tree, editing, onDrop });
   latest.current = { tree, editing, onDrop };
@@ -219,7 +250,12 @@ function ForestTree({ tree, editing, onDrop }) {
             { translateX: drag.x },
             { translateY: Animated.add(drag.y, hop.interpolate({ inputRange: [0, 1], outputRange: [0, -8] })) },
             { scale: dragging ? 1.12 : 1 },
-            { rotate: sway.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] }) },
+            {
+              rotate: Animated.add(sway, Animated.multiply(breeze, 0.22)).interpolate({
+                inputRange: [-1.5, 1.5],
+                outputRange: ['-12deg', '12deg'],
+              }),
+            },
           ],
         },
         editing && !dragging && styles.treeEditing,
@@ -232,16 +268,6 @@ function ForestTree({ tree, editing, onDrop }) {
   );
 }
 
-function Cloud({ x, y, s }) {
-  return (
-    <G transform={`translate(${x} ${y}) scale(${s})`} opacity="0.95">
-      <Circle cx="-16" cy="4" r="11" fill="#fff" />
-      <Circle cx="0" cy="-2" r="15" fill="#fff" />
-      <Circle cx="17" cy="4" r="10" fill="#fff" />
-      <Rect x="-27" y="4" width="54" height="11" rx="5.5" fill="#fff" />
-    </G>
-  );
-}
 
 const styles = StyleSheet.create({
   wrap: {
