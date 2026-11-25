@@ -1,28 +1,107 @@
-// 課金処理の窓口。
+// 課金処理の窓口（RevenueCat を使います）。
 //
-// いまは「テスト用」です。開発中 (__DEV__) だけ、お金をかけずに
-// プレミアムを試せます。公開版では必ずエラーになるので、
-// ストアに出す前に RevenueCat (react-native-purchases) などの
-// 本物の課金処理に差し替えてください。
+// ■ 本番で動かすために必要なこと（Apple Developer Program 加入後）
+//   1. App Store Connect で「非消耗型」のアプリ内課金を作る（製品ID: premium_lifetime）
+//   2. RevenueCat でプロジェクトを作り、エンタイトルメント「premium」に
+//      その製品をひもづけ、Offering（current）にパッケージとして入れる
+//   3. RevenueCat の Apple 用 公開APIキー（appl_ で始まる）を
+//      下の REVENUECAT_IOS_API_KEY に入れる
+//
+// ■ テストモード
+//   キーが未設定のとき・Expo Go・Web では、開発中 (__DEV__) に限り
+//   お金をかけずにプレミアムを試せます。公開版でキーが無いとエラーになります。
+
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 export const PREMIUM_PRODUCT_ID = 'premium_lifetime';
+export const PREMIUM_ENTITLEMENT_ID = 'premium';
+const REVENUECAT_IOS_API_KEY = '';
 
-export const IS_TEST_PURCHASE = __DEV__;
+const IS_EXPO_GO = Constants.executionEnvironment === 'storeClient';
+const CAN_USE_STORE = Platform.OS === 'ios' && !IS_EXPO_GO && REVENUECAT_IOS_API_KEY !== '';
 
-// 購入できたら true を返す
-export async function purchasePremium() {
-  if (!IS_TEST_PURCHASE) {
-    throw new Error('課金の設定がまだ完了していません');
+export const IS_TEST_PURCHASE = __DEV__ && !CAN_USE_STORE;
+
+const NOT_READY = '課金の設定がまだ完了していません';
+
+let Purchases = null;
+let configured = false;
+
+// ストアにつながる準備（アプリ起動時に1回）
+function getPurchases() {
+  if (!CAN_USE_STORE) return null;
+  if (!Purchases) {
+    // Expo Go や Web では読み込まないよう、ここで読み込む
+    Purchases = require('react-native-purchases').default;
   }
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  return true;
+  if (!configured) {
+    Purchases.configure({ apiKey: REVENUECAT_IOS_API_KEY });
+    configured = true;
+  }
+  return Purchases;
+}
+
+function hasPremium(customerInfo) {
+  return customerInfo?.entitlements?.active?.[PREMIUM_ENTITLEMENT_ID] !== undefined;
+}
+
+async function findPremiumPackage(P) {
+  const offerings = await P.getOfferings();
+  const packages = offerings.current?.availablePackages ?? [];
+  return (
+    packages.find((p) => p.product?.identifier === PREMIUM_PRODUCT_ID) ?? packages[0] ?? null
+  );
+}
+
+// 起動時に呼ぶ。購入済みなら true（オフラインなどで確認できなければ null）
+export async function checkPremium() {
+  const P = getPurchases();
+  if (!P) return null;
+  try {
+    return hasPremium(await P.getCustomerInfo());
+  } catch {
+    return null;
+  }
+}
+
+// ストアに表示されている値段（例: ¥480）。わからなければ null
+export async function getPremiumPrice() {
+  const P = getPurchases();
+  if (!P) return null;
+  try {
+    return (await findPremiumPackage(P))?.product?.priceString ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// 購入できたら true、キャンセルしたら false を返す
+export async function purchasePremium() {
+  const P = getPurchases();
+  if (!P) {
+    if (!IS_TEST_PURCHASE) throw new Error(NOT_READY);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return true;
+  }
+  const pkg = await findPremiumPackage(P);
+  if (!pkg) throw new Error('商品の情報を読み込めませんでした。通信状況を確認してください');
+  try {
+    const { customerInfo } = await P.purchasePackage(pkg);
+    return hasPremium(customerInfo);
+  } catch (e) {
+    if (e?.userCancelled) return false;
+    throw e;
+  }
 }
 
 // 以前に購入していたら true を返す
 export async function restorePurchases() {
-  if (!IS_TEST_PURCHASE) {
-    throw new Error('課金の設定がまだ完了していません');
+  const P = getPurchases();
+  if (!P) {
+    if (!IS_TEST_PURCHASE) throw new Error(NOT_READY);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return false;
   }
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  return false;
+  return hasPremium(await P.restorePurchases());
 }

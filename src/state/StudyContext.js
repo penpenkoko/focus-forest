@@ -10,6 +10,7 @@ import { dayKey } from '../lib/stats';
 import { earnedBadgeIds } from '../lib/badges';
 import { randomBreakMessage } from '../lib/messages';
 import { syncWidget } from '../lib/widgetSync';
+import { checkPremium } from '../lib/purchases';
 import { getStage } from '../lib/treeStages';
 
 // アプリ全体のデータ。この形のまま端末に保存される
@@ -81,6 +82,14 @@ export function StudyProvider({ children }) {
     saveState(data);
     syncWidget(data);
   }, [loaded, data]);
+
+  // 起動時に App Store の購入状況を確認する（購入済みならプレミアムにする）
+  useEffect(() => {
+    if (!loaded) return;
+    checkPremium().then((owned) => {
+      if (owned) setData((d) => (d.premium ? d : { ...d, premium: true }));
+    });
+  }, [loaded]);
 
   // タイマーが動いている間だけ、時計を進める
   useEffect(() => {

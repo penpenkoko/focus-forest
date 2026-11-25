@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
 import { Button } from '../components/ui';
 import { colors } from '../lib/theme';
 import { PREMIUM_PRICE_LABEL } from '../lib/config';
-import { IS_TEST_PURCHASE, purchasePremium, restorePurchases } from '../lib/purchases';
+import { IS_TEST_PURCHASE, getPremiumPrice, purchasePremium, restorePurchases } from '../lib/purchases';
 
 const FEATURES = [
   { emoji: '🌸', title: '4種類の木が育てられる', desc: 'もみの木・さくら・もみじ・ヤシの木' },
@@ -18,6 +18,12 @@ const FEATURES = [
 export default function PremiumScreen() {
   const { premium, setPremium } = useStudy();
   const [busy, setBusy] = useState(false);
+  const [price, setPrice] = useState(PREMIUM_PRICE_LABEL);
+
+  // ストアの値段を表示する（国によって違うため）
+  useEffect(() => {
+    getPremiumPrice().then((p) => p && setPrice(p));
+  }, []);
 
   const buy = async () => {
     setBusy(true);
@@ -81,7 +87,7 @@ export default function PremiumScreen() {
           {busy ? (
             <ActivityIndicator size="large" color={colors.premium} style={{ marginVertical: 16 }} />
           ) : (
-            <Button label={`${PREMIUM_PRICE_LABEL}で購入（買い切り）`} icon="star" color={colors.premium} onPress={buy} />
+            <Button label={`${price}で購入（買い切り）`} icon="star" color={colors.premium} onPress={buy} />
           )}
           <Pressable onPress={restore} disabled={busy} style={styles.restore}>
             <Text style={styles.restoreText}>以前に購入した方はこちら（購入を復元）</Text>
