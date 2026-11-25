@@ -1,310 +1,489 @@
-// 「みんなの森」：自分の森を公開して、ほかの人の森を見る。
-// サーバーは Supabase を使う（設定のしかたは docs/community-setup.md）。
-// ライブラリを増やさないよう、Supabase の API を fetch で直接よんでいる。
+// 「みんな」の機能（みんなの森・タイムライン・投稿・コメント・いいね・ログイン・バックアップ）。
+// サーバーは Firebase（Google Cloud）を使う：
+//   Authentication … ログイン（ゲスト＝匿名 / メールアドレスとパスワード）
+//   Firestore      … 森・投稿・コメント・いいね・通報・バックアップ
+//   Storage        … 投稿の写真
+// 設定のしかたは docs/firebase-setup.md
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  EmailAuthProvider,
+  linkWithCredential,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { fb, FIREBASE_READY } from './firebase';
 
-// ▼ Supabase の「Project URL」と「anon public key」をここに入れる
-const SUPABASE_URL = '';
-const SUPABASE_ANON_KEY = '';
-
-export const COMMUNITY_READY = SUPABASE_URL !== '' && SUPABASE_ANON_KEY !== '';
-
-const SESSION_KEY = 'community/session';
+export const COMMUNITY_READY = FIREBASE_READY;
 
 // ---- ログイン ----
-// ログインしていない人も、裏で「匿名ユーザー」になってみんなの森を使える。
-// メールアドレスでログインすると、記録をサーバーにバックアップできる（機種変更しても引きつげる）。
+// ログインしていない人も、裏で「匿名ユーザー（ゲスト）」になって、みんなの機能を使える。
+// メールアドレスとパスワードを登録すると、同じゲストのまま本登録になる（記録・投稿はそのまま）。
 
-let sessionCache = null;
+let authReady = null;
 
-async function saveSession(json) {
-  sessionCache = {
-    accessToken: json.access_token,
-    refreshToken: json.refresh_token,
-    expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
-    userId: json.user?.id,
-    email: json.user?.email || null,
-    isAnonymous: json.user?.is_anonymous ?? !json.user?.email,
-  };
-  await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(sessionCache));
-  return sessionCache;
-}
-
-async function authRequest(path, body, token) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
-    method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text();
-  const json = text ? JSON.parse(text) : {};
-  if (!res.ok) throw new Error(authErrorText(json));
-  return json;
-}
-
-// サーバーのエラーを、わかりやすい日本語にする
-function authErrorText(json) {
-  const msg = String(json.msg || json.error_description || json.message || '');
-  if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'コードがちがうか、期限が切れています';
-  if (/rate limit|too many|seconds/i.test(msg)) return '少し時間をおいてから、もう一度ためしてください';
-  if (/email/i.test(msg) && /invalid/i.test(msg)) return 'メールアドレスの形がちがいます';
-  if (/anonymous/i.test(msg)) return 'サーバーの「匿名ログイン」がオフになっています';
-  return msg || '接続できませんでした';
-}
-
-// ログイン状態を返す（なければ匿名ユーザーを作る。期限切れなら更新する）
-async function getSession() {
-  if (!COMMUNITY_READY) throw new Error('みんなの森はまだ準備中です');
-  if (!sessionCache) {
-    const raw = await AsyncStorage.getItem(SESSION_KEY);
-    if (raw) sessionCache = JSON.parse(raw);
+// Firebase がログイン状態を読みこむのを待つ
+function waitForAuth() {
+  const { auth } = fb();
+  if (!authReady) {
+    authReady = new Promise((resolve) => {
+      const unsub = onAuthStateChanged(auth, (user) => {
+        unsub();
+        resolve(user);
+      });
+    });
   }
-  if (!sessionCache) return saveSession(await authRequest('signup', { data: {} }));
-  if (Date.now() > sessionCache.expiresAt - 60_000) {
-    try {
-      return saveSession(await authRequest('token?grant_type=refresh_token', { refresh_token: sessionCache.refreshToken }));
-    } catch {
-      // 更新できなければ、新しい匿名ユーザーを作り直す
-      return saveSession(await authRequest('signup', { data: {} }));
-    }
-  }
-  return sessionCache;
+  return authReady;
 }
 
-// いまのログイン状態 { loggedIn, email }（サーバー未設定なら null）
-export async function getAccount() {
-  if (!COMMUNITY_READY) return null;
-  if (!sessionCache) {
-    const raw = await AsyncStorage.getItem(SESSION_KEY);
-    if (raw) sessionCache = JSON.parse(raw);
-  }
-  return { loggedIn: !!sessionCache && !sessionCache.isAnonymous, email: sessionCache?.email ?? null };
+// いまのユーザー（いなければゲストとして入る）
+async function currentUser() {
+  const { auth } = fb();
+  await withTimeout(waitForAuth());
+  if (auth.currentUser) return auth.currentUser;
+  const cred = await withTimeout(signInAnonymously(auth));
+  return cred.user;
 }
 
-// ① メールに6けたのログインコードを送る（はじめての人は自動で登録される）
-export async function sendLoginCode(email) {
-  if (!COMMUNITY_READY) throw new Error('サーバーの準備がまだです');
-  await authRequest('otp', { email: email.trim(), create_user: true });
-}
-
-// ② 届いたコードでログインする
-export async function verifyLoginCode(email, code) {
-  const json = await authRequest('verify', { type: 'email', email: email.trim(), token: code.trim() });
-  // ゲストのときに公開していた森は、ゲスト側から消しておく（ログイン後にあらためて公開される）
-  const guest = sessionCache;
-  if (guest?.isAnonymous) {
-    fetch(`${SUPABASE_URL}/rest/v1/forests?user_id=eq.${guest.userId}`, {
-      method: 'DELETE',
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${guest.accessToken}` },
-    }).catch(() => {});
-  }
-  return saveSession(json);
-}
-
-export async function logout() {
-  const s = sessionCache;
-  sessionCache = null;
-  await AsyncStorage.removeItem(SESSION_KEY);
-  if (s?.accessToken) authRequest('logout', {}, s.accessToken).catch(() => {});
-}
-
-// ---- 記録のバックアップ（ログインしている人だけ） ----
-
-export async function uploadUserData(data) {
-  const me = await getSession();
-  if (me.isAnonymous) return;
-  await rest('user_data?on_conflict=user_id', {
-    method: 'POST',
-    body: { user_id: me.userId, data, updated_at: new Date().toISOString() },
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
-}
-
-// サーバーにあるバックアップ { data, updated_at }（なければ null）
-export async function downloadUserData() {
-  const me = await getSession();
-  if (me.isAnonymous) return null;
-  const rows = await rest(`user_data?select=data,updated_at&user_id=eq.${me.userId}&limit=1`);
-  return rows?.[0] ?? null;
+// 通信が返ってこないときは、15秒でエラーにする（ずっと読みこみ中にならないように）
+function withTimeout(promise, ms = 15000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('サーバーにつながりませんでした')), ms)),
+  ]);
 }
 
 export async function myUserId() {
   if (!COMMUNITY_READY) return null;
   try {
-    return (await getSession()).userId;
+    return (await currentUser()).uid;
   } catch {
     return null;
   }
 }
 
-async function rest(path, { method = 'GET', body, prefer } = {}) {
-  const session = await getSession();
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    method,
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${session.accessToken}`,
-      'Content-Type': 'application/json',
-      ...(prefer && { Prefer: prefer }),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!res.ok) {
-    let msg = '通信に失敗しました';
-    try {
-      msg = (await res.json()).message || msg;
-    } catch {
-      // そのまま
-    }
-    throw new Error(msg);
-  }
-  if (res.status === 204) return null;
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
+// { loggedIn, email }（サーバー未設定なら null）
+export async function getAccount() {
+  if (!COMMUNITY_READY) return null;
+  await waitForAuth();
+  const user = fb().auth.currentUser;
+  return { loggedIn: !!user && !user.isAnonymous, email: user?.email ?? null };
 }
 
-// ---- ニックネームのチェック ----
+// エラーをわかりやすい日本語にする
+export function authErrorText(e) {
+  const code = e?.code ?? '';
+  const map = {
+    'auth/invalid-email': 'メールアドレスの形がちがいます',
+    'auth/email-already-in-use': 'このメールアドレスはもう登録されています。「ログイン」からどうぞ',
+    'auth/credential-already-in-use': 'このメールアドレスはもう登録されています。「ログイン」からどうぞ',
+    'auth/weak-password': 'パスワードは6文字以上にしてください',
+    'auth/invalid-credential': 'メールアドレスかパスワードがちがいます',
+    'auth/wrong-password': 'メールアドレスかパスワードがちがいます',
+    'auth/user-not-found': 'このメールアドレスは登録されていません',
+    'auth/too-many-requests': '何回も失敗したので、少し時間をおいてください',
+    'auth/network-request-failed': 'インターネットにつながっていません',
+    'auth/operation-not-allowed': 'サーバーでこのログイン方法がオフになっています',
+    'auth/admin-restricted-operation': 'サーバーで「匿名ログイン」がオフになっています',
+  };
+  return map[code] ?? e?.message ?? 'うまくいきませんでした';
+}
+
+// 新しく登録する（いまのゲストをそのまま本登録にする）
+export async function createAccount(email, password) {
+  const user = await currentUser();
+  const cred = EmailAuthProvider.credential(email.trim(), password);
+  if (user.isAnonymous) {
+    const res = await linkWithCredential(user, cred);
+    return { email: res.user.email, uid: res.user.uid, linked: true };
+  }
+  throw new Error('すでにログインしています');
+}
+
+// 登録ずみのアカウントでログインする（別の端末で使うとき）
+export async function signIn(email, password) {
+  const { auth } = fb();
+  await waitForAuth();
+  const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
+  const res = await signInWithEmailAndPassword(auth, email.trim(), password);
+  // ゲストのときに公開していた森は消しておく（ログイン後にあらためて公開される）
+  if (guest && guest.uid !== res.user.uid) {
+    deleteDoc(doc(fb().db, 'forests', guest.uid)).catch(() => {});
+  }
+  return { email: res.user.email, uid: res.user.uid };
+}
+
+export async function resetPassword(email) {
+  await sendPasswordResetEmail(fb().auth, email.trim());
+}
+
+export async function logout() {
+  await signOut(fb().auth);
+}
+
+// ---- 記録のバックアップ（本登録した人だけ） ----
+
+export async function uploadUserData(data) {
+  const user = await currentUser();
+  if (user.isAnonymous) return;
+  await setDoc(doc(fb().db, 'users', user.uid), { json: JSON.stringify(data), updatedAt: serverTimestamp() });
+}
+
+// サーバーにあるバックアップ { data, updated_at }（なければ null）
+export async function downloadUserData() {
+  const user = await currentUser();
+  if (user.isAnonymous) return null;
+  const snap = await getDoc(doc(fb().db, 'users', user.uid));
+  if (!snap.exists()) return null;
+  const v = snap.data();
+  return { data: JSON.parse(v.json), updated_at: v.updatedAt?.toDate?.().toISOString() ?? null };
+}
+
+// ---- 言葉のチェック ----
 
 const NG_WORDS = ['死ね', 'しね', '殺す', 'ころす', 'バカ', 'ばか', 'アホ', 'クズ', 'きもい', 'キモい', 'fuck', 'shit', 'sex', 'ちんこ', 'まんこ'];
 
 // 使ってはいけない言葉・URL などが入っていれば true
 export function hasBadText(text) {
-  const lower = text.toLowerCase();
+  const lower = String(text).toLowerCase();
   return NG_WORDS.some((w) => lower.includes(w)) || /https?:|www\.|@|\d{6,}/i.test(text);
 }
 
-// 問題があればエラーの文を返す（問題なければ null）
+// ニックネームに問題があればエラーの文を返す（問題なければ null）
 export function checkNickname(name) {
   const n = name.trim();
   if (!n) return 'ニックネームを入れてください';
   if (n.length > 12) return 'ニックネームは12文字までです';
-  const lower = n.toLowerCase();
-  if (NG_WORDS.some((w) => lower.includes(w))) return 'その言葉は使えません';
-  if (/https?:|www\.|@|\d{6,}/i.test(n)) return 'URL・メールアドレス・電話番号は使えません';
+  if (hasBadText(n)) return 'その言葉は使えません（URL・メールアドレス・電話番号も使えません）';
   return null;
+}
+
+// 投稿・コメントの文のチェック
+export function checkPostText(text, max = 300) {
+  const t = text.trim();
+  if (t.length > max) return `${max}文字までです`;
+  if (hasBadText(t)) return '使えない言葉・URL・メールアドレス・電話番号が入っています';
+  return null;
+}
+
+// ---- 形をそろえる（画面で使う形にする） ----
+
+function toIso(ts) {
+  return ts?.toDate ? ts.toDate().toISOString() : new Date().toISOString();
+}
+
+function toPost(snap) {
+  const p = snap.data();
+  return {
+    id: snap.id,
+    user_id: p.uid,
+    nickname: p.nickname,
+    kind: p.kind ?? 'study',
+    subject: p.subject ?? null,
+    subject_color: p.subjectColor ?? '#8C918A',
+    material: p.material ?? null,
+    minutes: p.minutes ?? null,
+    memo: p.text ?? null,
+    image_url: p.imageUrl ?? null,
+    studied_at: toIso(p.createdAt),
+    likes: [{ count: p.likeCount ?? 0 }],
+    comment_count: p.commentCount ?? 0,
+  };
+}
+
+function toForest(snap) {
+  const f = snap.data();
+  return {
+    user_id: snap.id,
+    nickname: f.nickname,
+    trees: f.trees ?? [],
+    tree_count: f.treeCount ?? 0,
+    total_minutes: f.totalMinutes ?? 0,
+    current: f.current ?? null,
+    updated_at: toIso(f.updatedAt),
+  };
 }
 
 // ---- 森の公開 ----
 
-// 公開する中身（勉強の記録の細かい内容やメモは送らない）
 export function buildPublicForest(data, nickname) {
   const totalMinutes = data.sessions.reduce((sum, s) => sum + s.minutes, 0);
   return {
     nickname: nickname.trim(),
     trees: data.forest.map((t) => ({ id: t.id, type: t.type, ...(t.pos && { pos: t.pos }) })),
-    tree_count: data.forest.length,
-    total_minutes: totalMinutes,
+    treeCount: data.forest.length,
+    totalMinutes,
     current: { type: data.tree.type, water: data.tree.water },
-    updated_at: new Date().toISOString(),
+    updatedAt: serverTimestamp(),
   };
 }
 
 export async function publishForest(data, nickname) {
-  const session = await getSession();
-  await rest('forests?on_conflict=user_id', {
-    method: 'POST',
-    body: { user_id: session.userId, ...buildPublicForest(data, nickname) },
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
+  const user = await currentUser();
+  await setDoc(doc(fb().db, 'forests', user.uid), { uid: user.uid, ...buildPublicForest(data, nickname) });
 }
 
 export async function unpublishForest() {
-  const session = await getSession();
-  await rest(`forests?user_id=eq.${session.userId}`, { method: 'DELETE', prefer: 'return=minimal' });
+  const user = await currentUser();
+  await deleteDoc(doc(fb().db, 'forests', user.uid));
 }
 
 // order: 'recent'（最近更新）| 'trees'（木が多い）| 'minutes'（勉強時間が長い）
-export async function listForests(order = 'recent', limit = 50) {
-  const col = { recent: 'updated_at', trees: 'tree_count', minutes: 'total_minutes' }[order] ?? 'updated_at';
-  return rest(
-    `forests?select=user_id,nickname,tree_count,total_minutes,current,updated_at,trees&order=${col}.desc&limit=${limit}`
-  );
+export async function listForests(order = 'recent', max = 50) {
+  await currentUser();
+  const col = { recent: 'updatedAt', trees: 'treeCount', minutes: 'totalMinutes' }[order] ?? 'updatedAt';
+  const snap = await getDocs(query(collection(fb().db, 'forests'), orderBy(col, 'desc'), limit(max)));
+  return snap.docs.map(toForest);
 }
 
 export async function getForest(userId) {
-  const rows = await rest(`forests?select=*&user_id=eq.${encodeURIComponent(userId)}&limit=1`);
-  return rows?.[0] ?? null;
+  await currentUser();
+  const snap = await getDoc(doc(fb().db, 'forests', userId));
+  return snap.exists() ? toForest(snap) : null;
 }
 
-export async function reportForest(userId, reason) {
-  await rest('reports', {
-    method: 'POST',
-    body: { forest_user_id: userId, reason },
-    prefer: 'return=minimal',
-  });
-}
+// ---- 投稿 ----
 
-// ---- 勉強タイムライン ----
-
-// 1回分の勉強を公開する（同じ記録をもう一度送ると上書き）
+// 勉強の記録から自動で投稿する（同じ記録は上書き）
 export async function postSession(session, { subjects, materials, nickname, includeMemo }) {
-  const me = await getSession();
+  const user = await currentUser();
   const subject = subjects.find((s) => s.id === session.subjectId);
   const material = materials.find((m) => m.id === session.materialId);
-  const memo = includeMemo && session.memo && !hasBadText(session.memo) ? session.memo.slice(0, 140) : null;
-  await rest('posts?on_conflict=user_id,session_id', {
-    method: 'POST',
-    body: {
-      user_id: me.userId,
-      session_id: session.id,
+  const text = includeMemo && session.memo && !hasBadText(session.memo) ? session.memo.slice(0, 140) : null;
+  await setDoc(
+    doc(fb().db, 'posts', `${user.uid}_${session.id}`),
+    {
+      uid: user.uid,
+      kind: 'study',
+      sessionId: session.id,
       nickname: nickname.trim(),
       subject: subject?.name ?? 'その他',
-      subject_color: subject?.color ?? '#8C918A',
+      subjectColor: subject?.color ?? '#8C918A',
       material: material?.name ?? null,
       minutes: session.minutes,
-      memo,
-      studied_at: new Date(session.at).toISOString(),
+      text,
+      createdAt: Timestamp.fromMillis(session.at),
     },
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
-}
-
-export async function deletePost(sessionId) {
-  const me = await getSession();
-  await rest(`posts?user_id=eq.${me.userId}&session_id=eq.${encodeURIComponent(sessionId)}`, {
-    method: 'DELETE',
-    prefer: 'return=minimal',
-  });
-}
-
-// 新しい順。userId を指定するとその人の投稿だけ
-export async function listTimeline({ limit = 50, userId } = {}) {
-  const filter = userId ? `&user_id=eq.${encodeURIComponent(userId)}` : '';
-  return rest(
-    `posts?select=id,user_id,nickname,subject,subject_color,material,minutes,memo,studied_at,likes:post_likes(count)${filter}&order=studied_at.desc&limit=${limit}`
+    { merge: true }
   );
 }
 
-// 自分が「いいね」した投稿のID一覧
+export async function deletePost(sessionId) {
+  const user = await currentUser();
+  await deleteDoc(doc(fb().db, 'posts', `${user.uid}_${sessionId}`));
+}
+
+// 写真を Storage に上げて、表示用のURLを返す
+async function uploadImage(uid, postId, uri) {
+  // React Native では fetch().blob() が不安定なので、XMLHttpRequest で読みこむ
+  const blob = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => resolve(xhr.response);
+    xhr.onerror = () => reject(new Error('写真を読みこめませんでした'));
+    xhr.responseType = 'blob';
+    xhr.open('GET', uri, true);
+    xhr.send(null);
+  });
+  const r = ref(fb().storage, `posts/${uid}/${postId}.jpg`);
+  await uploadBytes(r, blob, { contentType: 'image/jpeg' });
+  blob.close?.();
+  return getDownloadURL(r);
+}
+
+// 自分で書いて投稿する。session をつけると、その勉強の記録（科目・時間）がつく
+export async function createPost({ text, imageUri, session, subjects = [], materials = [], nickname }) {
+  const user = await currentUser();
+  const postRef = doc(collection(fb().db, 'posts'));
+  const subject = session && subjects.find((s) => s.id === session.subjectId);
+  const material = session && materials.find((m) => m.id === session.materialId);
+  const imageUrl = imageUri ? await uploadImage(user.uid, postRef.id, imageUri) : null;
+  await setDoc(postRef, {
+    uid: user.uid,
+    kind: 'text',
+    nickname: nickname.trim(),
+    text: text.trim() || null,
+    imageUrl,
+    subject: subject?.name ?? null,
+    subjectColor: subject?.color ?? '#8C918A',
+    material: material?.name ?? null,
+    minutes: session?.minutes ?? null,
+    sessionId: session?.id ?? null,
+    likeCount: 0,
+    commentCount: 0,
+    createdAt: serverTimestamp(),
+  });
+  return postRef.id;
+}
+
+// 自分の投稿を消す（写真もいっしょに消す）
+export async function deleteMyPost(post) {
+  await deleteDoc(doc(fb().db, 'posts', post.id));
+  if (post.image_url) {
+    deleteObject(ref(fb().storage, `posts/${post.user_id}/${post.id}.jpg`)).catch(() => {});
+  }
+}
+
+export async function getPost(postId) {
+  await currentUser();
+  const snap = await getDoc(doc(fb().db, 'posts', postId));
+  return snap.exists() ? toPost(snap) : null;
+}
+
+// 新しい順。userId を指定するとその人の投稿だけ
+export async function listTimeline({ limit: max = 50, userId } = {}) {
+  await currentUser();
+  const col = collection(fb().db, 'posts');
+  if (userId) {
+    // 並べかえは端末側でする（サーバー側の追加設定がいらないように）
+    const snap = await getDocs(query(col, where('uid', '==', userId), limit(100)));
+    return snap.docs
+      .map(toPost)
+      .sort((a, b) => b.studied_at.localeCompare(a.studied_at))
+      .slice(0, max);
+  }
+  const snap = await getDocs(query(col, orderBy('createdAt', 'desc'), limit(max)));
+  return snap.docs.map(toPost);
+}
+
+// タイムラインをリアルタイムで受けとる。やめるときは返り値の関数をよぶ
+export function listenTimeline(onChange, onError, max = 60) {
+  let unsub = () => {};
+  let stopped = false;
+  currentUser()
+    .then(() => {
+      if (stopped) return;
+      unsub = onSnapshot(
+        query(collection(fb().db, 'posts'), orderBy('createdAt', 'desc'), limit(max)),
+        (snap) => onChange(snap.docs.map(toPost)),
+        (e) => onError?.(e)
+      );
+    })
+    .catch((e) => onError?.(e));
+  return () => {
+    stopped = true;
+    unsub();
+  };
+}
+
+// ---- いいね ----
+
 export async function myLikedPostIds() {
-  const me = await getSession();
-  const rows = await rest(`post_likes?select=post_id&user_id=eq.${me.userId}&limit=500`);
-  return (rows ?? []).map((r) => r.post_id);
+  const user = await currentUser();
+  // いいねは users/{uid}/likes/{postId} にも記録して、自分のいいね一覧を1回で読めるようにしている
+  const snap = await getDocs(query(collection(fb().db, 'users', user.uid, 'likes'), limit(500)));
+  return snap.docs.map((d) => d.id);
 }
 
 export async function likePost(postId) {
-  const me = await getSession();
-  await rest('post_likes?on_conflict=post_id,user_id', {
-    method: 'POST',
-    body: { post_id: postId, user_id: me.userId },
-    prefer: 'resolution=ignore-duplicates,return=minimal',
-  });
+  const user = await currentUser();
+  const { db } = fb();
+  const mine = doc(db, 'users', user.uid, 'likes', postId);
+  if ((await getDoc(mine)).exists()) return;
+  const batch = writeBatch(db);
+  batch.set(mine, { createdAt: serverTimestamp() });
+  batch.set(doc(db, 'posts', postId, 'likes', user.uid), { createdAt: serverTimestamp() });
+  batch.update(doc(db, 'posts', postId), { likeCount: increment(1) });
+  await batch.commit();
 }
 
 export async function unlikePost(postId) {
-  const me = await getSession();
-  await rest(`post_likes?post_id=eq.${postId}&user_id=eq.${me.userId}`, { method: 'DELETE', prefer: 'return=minimal' });
+  const user = await currentUser();
+  const { db } = fb();
+  const mine = doc(db, 'users', user.uid, 'likes', postId);
+  if (!(await getDoc(mine)).exists()) return;
+  const batch = writeBatch(db);
+  batch.delete(mine);
+  batch.delete(doc(db, 'posts', postId, 'likes', user.uid));
+  batch.update(doc(db, 'posts', postId), { likeCount: increment(-1) });
+  await batch.commit();
+}
+
+// ---- コメント ----
+
+export function listenComments(postId, onChange, onError) {
+  let unsub = () => {};
+  let stopped = false;
+  currentUser()
+    .then(() => {
+      if (stopped) return;
+      unsub = onSnapshot(
+        query(collection(fb().db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc'), limit(200)),
+        (snap) =>
+          onChange(
+            snap.docs.map((d) => {
+              const c = d.data();
+              return { id: d.id, user_id: c.uid, nickname: c.nickname, text: c.text, created_at: toIso(c.createdAt) };
+            })
+          ),
+        (e) => onError?.(e)
+      );
+    })
+    .catch((e) => onError?.(e));
+  return () => {
+    stopped = true;
+    unsub();
+  };
+}
+
+export async function addComment(postId, text, nickname) {
+  const user = await currentUser();
+  const { db } = fb();
+  const c = doc(collection(db, 'posts', postId, 'comments'));
+  const batch = writeBatch(db);
+  batch.set(c, { uid: user.uid, nickname: nickname.trim(), text: text.trim(), createdAt: serverTimestamp() });
+  batch.update(doc(db, 'posts', postId), { commentCount: increment(1) });
+  await batch.commit();
+}
+
+export async function deleteComment(postId, commentId) {
+  const { db } = fb();
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'posts', postId, 'comments', commentId));
+  batch.update(doc(db, 'posts', postId), { commentCount: increment(-1) });
+  await batch.commit();
+}
+
+// ---- 通報 ----
+
+export async function reportForest(userId, reason) {
+  const user = await currentUser();
+  await addDoc(collection(fb().db, 'reports'), {
+    reporter: user.uid,
+    targetUid: userId,
+    postId: null,
+    reason,
+    createdAt: serverTimestamp(),
+  });
 }
 
 export async function reportPost(postId, userId, reason) {
-  await rest('reports', {
-    method: 'POST',
-    body: { forest_user_id: userId, post_id: postId, reason },
-    prefer: 'return=minimal',
+  const user = await currentUser();
+  await addDoc(collection(fb().db, 'reports'), {
+    reporter: user.uid,
+    targetUid: userId,
+    postId,
+    reason,
+    createdAt: serverTimestamp(),
   });
 }

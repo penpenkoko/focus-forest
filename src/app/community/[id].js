@@ -124,7 +124,14 @@ export default function OtherForestScreen() {
           <Text style={styles.section}>最近の勉強</Text>
           {posts.length === 0 && <Text style={styles.emptySmall}>公開されている勉強の記録はありません</Text>}
           {posts.map((p) => (
-            <PostItem key={p.id} post={p} showName={false} liked={liked.includes(p.id)} onToggleLike={() => toggleLike(p)} />
+            <PostItem
+              key={p.id}
+              post={p}
+              showName={false}
+              liked={liked.includes(p.id)}
+              onToggleLike={() => toggleLike(p)}
+              onOpen={() => router.push(`/community/post/${p.id}`)}
+            />
           ))}
         </>
       )}

@@ -1,31 +1,35 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
-import { Button, Card, Row } from '../components/ui';
+import { Button, Card, Row, Segment } from '../components/ui';
 import { Field, KeyboardAwareScroll } from '../components/KeyboardAware';
 import { colors } from '../lib/theme';
 import {
+  authErrorText,
   COMMUNITY_READY,
+  createAccount,
   downloadUserData,
   getAccount,
   logout,
-  sendLoginCode,
+  resetPassword,
+  signIn,
   uploadUserData,
-  verifyLoginCode,
 } from '../lib/community';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// ログイン（メールに届く6けたのコードだけ。パスワードはいらない）
+// アカウント。ログインしなくても使える（ゲスト）。
+// 「登録」はいまのゲストをそのまま本登録にするので、記録も投稿もそのまま残る。
 export default function AccountScreen() {
   const study = useStudy();
   const { settings, updateSettings } = study;
   const [account, setAccount] = useState(undefined);
-  const [step, setStep] = useState('email'); // 'email' → 'code'
+  const [mode, setMode] = useState('register'); // 'register'（はじめて）| 'login'（登録ずみ）
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -43,81 +47,91 @@ export default function AccountScreen() {
   }
   if (account === undefined) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.accent} />;
 
-  const send = async () => {
-    if (!EMAIL_RE.test(email.trim())) return Alert.alert('メールアドレスを確認してください');
-    setBusy(true);
-    try {
-      await sendLoginCode(email);
-      setStep('code');
-    } catch (e) {
-      Alert.alert('送れませんでした', e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const localData = () => JSON.parse(study.exportData()).data;
 
-  // ログインできたら、サーバーのバックアップとこの端末の記録のどちらを使うか決める
-  const afterLogin = async (session) => {
-    updateSettings({ accountEmail: session.email ?? email.trim() });
+  const done = (title) =>
+    Alert.alert(title, '記録は自動でバックアップされます', [{ text: 'OK', onPress: () => router.back() }]);
+
+  // 別の端末でログインしたとき：サーバーのバックアップとこの端末の記録のどちらを使うか決める
+  const restoreOrUpload = async (userEmail) => {
     const remote = await downloadUserData().catch(() => null);
     const localCount = study.sessions.length;
     const remoteCount = remote?.data?.sessions?.length ?? 0;
-    const finish = () => {
-      Alert.alert('ログインしました', '記録は自動でバックアップされます', [{ text: 'OK', onPress: () => router.back() }]);
-    };
+    const applyRemote = () =>
+      study.importData(
+        JSON.stringify({ data: { ...remote.data, settings: { ...remote.data.settings, accountEmail: userEmail } } })
+      );
     if (!remote || remoteCount === 0) {
-      await uploadUserData(JSON.parse(study.exportData()).data).catch(() => {});
-      return finish();
+      await uploadUserData(localData()).catch(() => {});
+      return done('ログインしました');
     }
     if (localCount === 0) {
-      study.importData(JSON.stringify({ data: { ...remote.data, settings: { ...remote.data.settings, accountEmail: session.email } } }));
-      return finish();
+      applyRemote();
+      return done('記録を戻しました');
     }
-    // 両方に記録があるときは選んでもらう
     Alert.alert('記録がサーバーにもあります', `サーバー：${remoteCount}回分\nこの端末：${localCount}回分\nどちらを使いますか？`, [
       {
         text: 'サーバーの記録',
         onPress: () => {
-          study.importData(JSON.stringify({ data: { ...remote.data, settings: { ...remote.data.settings, accountEmail: session.email } } }));
-          finish();
+          applyRemote();
+          done('記録を戻しました');
         },
       },
       {
         text: 'この端末の記録',
         onPress: async () => {
-          await uploadUserData(JSON.parse(study.exportData()).data).catch(() => {});
-          finish();
+          await uploadUserData(localData()).catch(() => {});
+          done('ログインしました');
         },
       },
     ]);
   };
 
-  const verify = async () => {
-    if (!/^\d{6}$/.test(code.trim())) return Alert.alert('6けたの数字を入れてください');
+  const submit = async () => {
+    if (!EMAIL_RE.test(email.trim())) return Alert.alert('メールアドレスを確認してください');
+    if (password.length < 6) return Alert.alert('パスワードは6文字以上にしてください');
     setBusy(true);
     try {
-      const session = await verifyLoginCode(email, code);
-      setAccount({ loggedIn: true, email: session.email });
-      await afterLogin(session);
+      if (mode === 'register') {
+        const res = await createAccount(email, password);
+        updateSettings({ accountEmail: res.email });
+        setAccount({ loggedIn: true, email: res.email });
+        await uploadUserData(localData()).catch(() => {});
+        done('登録しました');
+      } else {
+        const res = await signIn(email, password);
+        updateSettings({ accountEmail: res.email });
+        setAccount({ loggedIn: true, email: res.email });
+        await restoreOrUpload(res.email);
+      }
     } catch (e) {
-      Alert.alert('ログインできませんでした', e.message);
+      Alert.alert(mode === 'register' ? '登録できませんでした' : 'ログインできませんでした', authErrorText(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const signOut = () => {
+  const forgot = async () => {
+    if (!EMAIL_RE.test(email.trim())) return Alert.alert('上にメールアドレスを入れてから押してください');
+    try {
+      await resetPassword(email);
+      Alert.alert('メールを送りました', 'メールのリンクから、新しいパスワードを決めてください');
+    } catch (e) {
+      Alert.alert('送れませんでした', authErrorText(e));
+    }
+  };
+
+  const signOutNow = () => {
     Alert.alert('ログアウトしますか？', 'この端末の記録はそのまま残ります。もう一度ログインすると、またバックアップされます', [
       { text: 'キャンセル', style: 'cancel' },
       {
         text: 'ログアウト',
         style: 'destructive',
         onPress: async () => {
-          await logout();
+          await logout().catch(() => {});
           updateSettings({ accountEmail: '', shareForest: false, shareStudy: false });
           setAccount({ loggedIn: false, email: null });
-          setStep('email');
-          setCode('');
+          setPassword('');
         },
       },
     ]);
@@ -126,10 +140,10 @@ export default function AccountScreen() {
   const backupNow = async () => {
     setBusy(true);
     try {
-      await uploadUserData(JSON.parse(study.exportData()).data);
+      await uploadUserData(localData());
       Alert.alert('バックアップしました');
     } catch (e) {
-      Alert.alert('バックアップできませんでした', e.message);
+      Alert.alert('バックアップできませんでした', authErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -161,13 +175,13 @@ export default function AccountScreen() {
           </View>
         </Card>
         <Card>
-          <Row label="ログアウト" onPress={signOut} right={<Ionicons name="log-out-outline" size={20} color={colors.danger} />} last />
+          <Row label="ログアウト" onPress={signOutNow} right={<Ionicons name="log-out-outline" size={20} color={colors.danger} />} last />
         </Card>
       </KeyboardAwareScroll>
     );
   }
 
-  // ---- ログインしていない ----
+  // ---- ゲスト ----
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <View style={styles.hero}>
@@ -178,61 +192,70 @@ export default function AccountScreen() {
         <Text style={styles.heroSub}>ログインしなくても、アプリはすべて使えます</Text>
       </View>
 
-      <Card title="ログインするとできること">
+      <Card title="登録するとできること">
         <Benefit icon="cloud-done-outline" text="記録が自動でバックアップされる" />
-        <Benefit icon="phone-portrait-outline" text="機種変更しても、記録・森を引きつげる" />
-        <Benefit icon="key-outline" text="パスワードはいりません（メールに届くコードだけ）" />
+        <Benefit icon="phone-portrait-outline" text="機種変更しても、記録・森・投稿を引きつげる" />
+        <Benefit icon="sparkles-outline" text="いまの記録はそのまま。登録は30秒で終わります" />
       </Card>
 
-      {step === 'email' ? (
-        <Card title="メールアドレスでログイン">
+      <Segment
+        value={mode}
+        onChange={setMode}
+        options={[
+          ['register', 'はじめて登録'],
+          ['login', '登録ずみの人'],
+        ]}
+      />
+
+      <Card>
+        <Text style={styles.label}>メールアドレス</Text>
+        <Field
+          value={email}
+          onChangeText={setEmail}
+          placeholder="example@mail.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+        />
+        <Text style={styles.label}>パスワード（6文字以上）</Text>
+        <View>
           <Field
-            value={email}
-            onChangeText={setEmail}
-            placeholder="example@mail.com"
-            keyboardType="email-address"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="パスワード"
+            secureTextEntry={!showPw}
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="send"
-            onSubmitEditing={send}
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            textContentType={mode === 'register' ? 'newPassword' : 'password'}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            style={{ paddingRight: 44 }}
           />
-          <View style={{ marginTop: 12 }}>
-            <Button label="コードを送る" icon="mail-outline" onPress={send} disabled={busy || !email.trim()} />
-          </View>
-          <Text style={styles.small}>はじめての人も、そのまま登録されます</Text>
-        </Card>
-      ) : (
-        <Card title="届いたコードを入力">
-          <Text style={styles.text}>{email.trim()} に6けたのコードを送りました。</Text>
-          <Field
-            value={code}
-            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-            placeholder="123456"
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            autoComplete="one-time-code"
-            style={styles.codeInput}
-            maxLength={6}
-            onSubmitEditing={verify}
+          <Pressable onPress={() => setShowPw((v) => !v)} style={styles.eye} hitSlop={8}>
+            <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.sub} />
+          </Pressable>
+        </View>
+        <View style={{ marginTop: 14 }}>
+          <Button
+            label={mode === 'register' ? '登録する' : 'ログイン'}
+            icon={mode === 'register' ? 'person-add-outline' : 'log-in-outline'}
+            onPress={submit}
+            disabled={busy || !email.trim() || !password}
           />
-          <View style={{ marginTop: 12, gap: 8 }}>
-            <Button label="ログイン" icon="log-in-outline" onPress={verify} disabled={busy || code.length !== 6} />
-            <Button
-              label="メールアドレスを変える"
-              size="small"
-              variant="outline"
-              color={colors.sub}
-              onPress={() => {
-                setStep('email');
-                setCode('');
-              }}
-            />
-          </View>
-          <Text style={styles.small}>メールが届かないときは、迷惑メールのフォルダも見てください</Text>
-        </Card>
-      )}
+        </View>
+        {mode === 'login' && (
+          <Pressable onPress={forgot} style={{ marginTop: 12, alignSelf: 'center' }} hitSlop={8}>
+            <Text style={styles.link}>パスワードを忘れたとき</Text>
+          </Pressable>
+        )}
+        {mode === 'register' && (
+          <Text style={styles.small}>iPhoneのパスワード自動入力を使うと、強いパスワードを作って覚えてくれます</Text>
+        )}
+      </Card>
       {busy && <ActivityIndicator color={colors.accent} />}
     </KeyboardAwareScroll>
   );
@@ -266,7 +289,9 @@ const styles = StyleSheet.create({
   heroSub: { fontSize: 14, color: colors.sub },
   text: { fontSize: 14, color: colors.text, lineHeight: 21, marginBottom: 8 },
   small: { fontSize: 12, color: colors.sub, marginTop: 10, lineHeight: 18 },
+  label: { fontSize: 13, color: colors.sub, fontWeight: '600', marginTop: 10, marginBottom: 6 },
+  link: { fontSize: 14, color: colors.accent, fontWeight: '700' },
+  eye: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   benefitText: { fontSize: 14, color: colors.text, flex: 1 },
-  codeInput: { fontSize: 24, letterSpacing: 8, textAlign: 'center' },
 });

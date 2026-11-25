@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// 投稿の写真。見るのはログイン（ゲスト含む）した人、上げる・消すのは本人だけ。
+// 大きさは 3MB まで、画像だけ。
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /posts/{uid}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

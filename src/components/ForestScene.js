@@ -96,11 +96,9 @@ export default function ForestScene({ forest, editing = false, onMove }) {
 
           {/* 空（太陽・雲・鳥は ForestMotion で動かす） */}
           <Rect x="0" y="0" width={width} height={height} fill="url(#sky)" />
-
         </Svg>
-      )}
 
-      {width > 0 && <SkyMotion width={width} height={height} />}
+        <SkyMotion width={width} height={height} />
 
       {width > 0 && (
         <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">

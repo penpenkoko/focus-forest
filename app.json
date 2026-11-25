@@ -60,7 +60,14 @@
           "backgroundColor": "#101814"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "投稿にノートや問題集の写真をのせるために、写真を使います",
+          "cameraPermission": "投稿にのせるノートや問題集の写真を撮るために、カメラを使います"
+        }
+      ]
     ]
   }
 }

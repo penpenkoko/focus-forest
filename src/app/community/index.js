@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { ErrorBox, PostItem, usePostActions } from '../../components/CommunityParts';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Row, Segment } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
@@ -12,16 +12,16 @@ import { getTreeType } from '../../lib/treeStages';
 import {
   checkNickname,
   COMMUNITY_READY,
+  listenTimeline,
   listForests,
-  listTimeline,
-  myUserId,
   publishForest,
   unpublishForest,
 } from '../../lib/community';
 
 export default function CommunityScreen() {
   const study = useStudy();
-  const [section, setSection] = useState(study.settings.nickname ? 'timeline' : 'settings');
+  const { tab } = useLocalSearchParams();
+  const [section, setSection] = useState(tab || (study.settings.nickname ? 'timeline' : 'settings'));
 
   if (!COMMUNITY_READY) {
     return (
@@ -57,50 +57,65 @@ function Timeline() {
   const { settings } = useStudy();
   const [posts, setPosts] = useState(null);
   const [error, setError] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [me, setMe] = useState(null);
-  const { liked, toggleLike, more } = usePostActions(setPosts);
+  const [filter, setFilter] = useState('all'); // 'all' | 'mine'
+  const { liked, toggleLike, more, me } = usePostActions(setPosts);
   const blocked = settings.blockedForests ?? [];
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const rows = await listTimeline({ limit: 60 });
-      setPosts(rows ?? []);
-    } catch (e) {
-      setError(e.message);
-    }
+  // 新しい投稿はリアルタイムで流れてくる
+  useEffect(() => {
+    return listenTimeline(
+      (rows) => {
+        setError(null);
+        setPosts(rows);
+      },
+      (e) => setError(e.message)
+    );
   }, []);
 
-  useEffect(() => {
-    load();
-    myUserId().then(setMe);
-  }, [load]);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  if (error) return <ErrorBox text={error} onRetry={load} />;
+  if (error) return <ErrorBox text={error} />;
   if (!posts) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />;
-  const shown = posts.filter((p) => !blocked.includes(p.user_id));
+  const shown = posts.filter((p) => !blocked.includes(p.user_id) && (filter === 'all' || p.user_id === me));
 
   return (
     <View>
-      <RefreshButton onPress={refresh} refreshing={refreshing} />
-      {!settings.shareStudy && (
-        <Text style={styles.note}>自分の勉強も流すには「公開の設定」で「勉強の記録を公開」をオンにしてください</Text>
+      <Pressable
+        onPress={() => router.push('/community/new')}
+        style={({ pressed }) => [styles.compose, pressed && { opacity: 0.85 }]}
+      >
+        <Ionicons name="create-outline" size={20} color="#fff" />
+        <Text style={styles.composeText}>投稿する</Text>
+      </Pressable>
+
+      <View style={styles.filterRow}>
+        {[
+          ['all', 'みんな'],
+          ['mine', '自分の投稿'],
+        ].map(([k, label]) => (
+          <Pressable key={k} onPress={() => setFilter(k)} style={[styles.filter, filter === k && styles.filterOn]}>
+            <Text style={[styles.filterText, filter === k && styles.filterTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+        <View style={{ flex: 1 }} />
+        <View style={styles.live}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>リアルタイム</Text>
+        </View>
+      </View>
+
+      {!settings.shareStudy && filter === 'all' && (
+        <Text style={styles.note}>勉強を記録したときに自動で流すには「公開の設定」で「勉強の記録を公開」をオンにしてください</Text>
       )}
-      {shown.length === 0 && <Text style={styles.empty}>まだ投稿がありません</Text>}
+      {shown.length === 0 && (
+        <Text style={styles.empty}>{filter === 'mine' ? 'まだ投稿していません' : 'まだ投稿がありません。最初の投稿をしてみよう'}</Text>
+      )}
       {shown.map((p) => (
         <PostItem
           key={p.id}
           post={p}
           liked={liked.includes(p.id)}
           onToggleLike={() => toggleLike(p)}
-          onMore={p.user_id === me ? undefined : () => more(p)}
+          onMore={() => more(p)}
+          onOpen={() => router.push(`/community/post/${p.id}`)}
         />
       ))}
     </View>
@@ -268,18 +283,6 @@ function ShareSettings() {
 
 // ---- 共通の小さな部品 ----
 
-function RefreshButton({ onPress, refreshing }) {
-  return (
-    <Pressable onPress={onPress} disabled={refreshing} style={styles.refresh} hitSlop={8}>
-      {refreshing ? (
-        <ActivityIndicator size="small" color={colors.sub} />
-      ) : (
-        <Ionicons name="refresh" size={16} color={colors.sub} />
-      )}
-      <Text style={styles.refreshText}>新しい投稿を読み込む</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
@@ -338,6 +341,32 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 },
   errorBox: { alignItems: 'center', gap: 12, marginTop: 30 },
   errorText: { fontSize: 14, color: colors.sub, textAlign: 'center' },
+  compose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.accent,
+    borderRadius: 14,
+    paddingVertical: 13,
+    marginBottom: 12,
+  },
+  composeText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  filterRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  filter: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  filterOn: { backgroundColor: colors.text, borderColor: colors.text },
+  filterText: { fontSize: 13, fontWeight: '600', color: colors.sub },
+  filterTextOn: { color: '#fff' },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E5566F' },
+  liveText: { fontSize: 12, color: colors.sub, fontWeight: '600' },
   refresh: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginBottom: 12, padding: 6 },
   refreshText: { fontSize: 13, color: colors.sub, fontWeight: '600' },
 });

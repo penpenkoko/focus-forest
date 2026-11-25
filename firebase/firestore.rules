@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// 「勉強の木」の Firestore のルール。
+// だれでも見られるのは森・投稿・コメント。書きかえられるのは本人だけ。
+// いいね数・コメント数は、だれでも「1つ増やす／減らす」だけできる。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function okNickname(n) { return n is string && n.size() >= 1 && n.size() <= 12; }
+    function okText(t, max) { return t == null || (t is string && t.size() <= max); }
+
+    // ---- 公開された森（ドキュメントID = ユーザーID）----
+    match /forests/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid)
+        && request.resource.data.uid == uid
+        && okNickname(request.resource.data.nickname)
+        && request.resource.data.treeCount is int
+        && request.resource.data.treeCount < 100000
+        && request.resource.data.trees is list
+        && request.resource.data.trees.size() <= 2000;
+      allow delete: if isMe(uid);
+    }
+
+    // ---- 投稿 ----
+    match /posts/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && okNickname(request.resource.data.nickname)
+        && okText(request.resource.data.get('text', null), 300)
+        && okText(request.resource.data.get('subject', null), 30)
+        && okText(request.resource.data.get('material', null), 60)
+        && request.resource.data.get('likeCount', 0) == 0
+        && request.resource.data.get('commentCount', 0) == 0;
+
+      // 本人：数（いいね・コメント）以外を書きかえられる
+      // ほかの人：いいね数かコメント数を ±1 するだけ
+      allow update: if signedIn() && (
+        (isMe(resource.data.uid)
+          && request.resource.data.uid == resource.data.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'commentCount'])
+          && okText(request.resource.data.get('text', null), 300))
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+          && (request.resource.data.likeCount - resource.data.get('likeCount', 0)) in [1, -1])
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+          && (request.resource.data.commentCount - resource.data.get('commentCount', 0)) in [1, -1])
+      );
+
+      allow delete: if isMe(resource.data.uid);
+
+      // いいね（ドキュメントID = いいねした人のID）
+      match /likes/{uid} {
+        allow read: if signedIn();
+        allow create, delete: if isMe(uid);
+      }
+
+      // コメント
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && okNickname(request.resource.data.nickname)
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 200;
+        // 消せるのは、書いた本人か、投稿した本人
+        allow delete: if isMe(resource.data.uid)
+          || isMe(get(/databases/$(database)/documents/posts/$(postId)).data.uid);
+      }
+    }
+
+    // ---- 本人だけのデータ（バックアップ・自分のいいね一覧）----
+    match /users/{uid} {
+      allow read, write: if isMe(uid);
+      match /likes/{postId} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    // ---- 通報（書くだけ。中身は Firebase コンソールで見る）----
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.reporter == request.auth.uid
+        && okText(request.resource.data.get('reason', null), 200);
+    }
+  }
+}

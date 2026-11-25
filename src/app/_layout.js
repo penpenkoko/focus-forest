@@ -34,6 +34,8 @@ export default function RootLayout() {
         <Stack.Screen name="account" options={{ presentation: 'modal', title: 'アカウント' }} />
         <Stack.Screen name="community/index" options={{ title: 'みんな' }} />
         <Stack.Screen name="community/[id]" options={{ title: '森' }} />
+        <Stack.Screen name="community/new" options={{ presentation: 'modal', title: '投稿する' }} />
+        <Stack.Screen name="community/post/[id]" options={{ title: '投稿' }} />
       </Stack>
       <Celebration />
     </StudyProvider>
