@@ -17,6 +17,7 @@ import { earnedBadgeIds } from '../lib/badges';
 import { randomBreakMessage } from '../lib/messages';
 import { syncWidget } from '../lib/widgetSync';
 import { checkPremium } from '../lib/purchases';
+import { COMMUNITY_READY, deletePost, postSession, publishForest } from '../lib/community';
 import { getStage } from '../lib/treeStages';
 
 // アプリ全体のデータ。この形のまま端末に保存される
@@ -128,6 +129,42 @@ export function StudyProvider({ children }) {
     });
     return () => sub.remove();
   }, []);
+
+  // 森を公開しているときは、木や記録が変わったら少し待ってからサーバーに送る
+  const totalMinutes = data.sessions.reduce((sum, s) => sum + s.minutes, 0);
+  useEffect(() => {
+    if (!loaded || !COMMUNITY_READY || !settings.shareForest || !settings.nickname) return;
+    const id = setTimeout(() => {
+      publishForest(dataRef.current, dataRef.current.settings.nickname).catch(() => {});
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [loaded, settings.shareForest, settings.nickname, data.forest, data.tree.water, data.tree.type, totalMinutes]);
+
+  // 勉強の記録をタイムラインに流す（新しい記録・直した記録を送る。消した記録は取り消す）
+  const sentSessions = useRef(null);
+  useEffect(() => {
+    if (!loaded) return;
+    const d = dataRef.current;
+    const now = new Map(d.sessions.map((s) => [s.id, s]));
+    const before = sentSessions.current;
+    sentSessions.current = now;
+    // 起動したときの記録は送らない（前回までに送ってある）
+    if (!before) return;
+    const st = d.settings;
+    if (!COMMUNITY_READY || !st.shareStudy || !st.nickname) return;
+    const opts = { subjects: d.subjects, materials: d.materials, nickname: st.nickname, includeMemo: st.shareMemo };
+    for (const [id, s] of now) {
+      const old = before.get(id);
+      // 手で追加した過去の記録は流さない
+      if (s.manual) continue;
+      if (!old || old.minutes !== s.minutes || old.memo !== s.memo || old.subjectId !== s.subjectId || old.materialId !== s.materialId) {
+        postSession(s, opts).catch(() => {});
+      }
+    }
+    for (const id of before.keys()) {
+      if (!now.has(id)) deletePost(id).catch(() => {});
+    }
+  }, [loaded, data.sessions]);
 
   // 毎日のリマインダー通知を、設定に合わせて予約・取り消しする
   useEffect(() => {
@@ -411,6 +448,14 @@ export function StudyProvider({ children }) {
     // ---- 目標・設定 ----
     setExam(exam) {
       update(() => ({ exam }));
+    },
+    blockForest(userId) {
+      update((d) => ({
+        settings: { ...d.settings, blockedForests: [...new Set([...(d.settings.blockedForests ?? []), userId])] },
+      }));
+    },
+    unblockAllForests() {
+      update((d) => ({ settings: { ...d.settings, blockedForests: [] } }));
     },
     updateSettings(patch) {
       update((d) => ({ settings: { ...d.settings, ...patch } }));

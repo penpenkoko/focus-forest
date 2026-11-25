@@ -14,6 +14,11 @@ export const DEFAULT_SETTINGS = {
   reminder: false, // 毎日決まった時刻に「勉強しよう」と通知する
   reminderHour: 20,
   reminderMinute: 0,
+  shareForest: false, // 自分の森を「みんなの森」に公開する
+  shareStudy: false, // 勉強の記録をタイムラインに公開する
+  shareMemo: false, // タイムラインにメモものせる
+  nickname: '',
+  blockedForests: [], // 見ないことにした人（ユーザーID）
 };
 
 // 無料で選べる時間のプリセット

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Card, ProgressBar, ScreenHeader } from '../../components/ui';
 import TreeView from '../../components/TreeView';
@@ -33,6 +35,15 @@ export default function ForestScreen() {
           </Text>
         }
       />
+
+      <Pressable onPress={() => router.push('/community')} style={({ pressed }) => [styles.community, pressed && { opacity: 0.8 }]}>
+        <Ionicons name="people" size={20} color="#fff" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.communityTitle}>みんなの森・タイムライン</Text>
+          <Text style={styles.communitySub}>ほかの人の森と勉強を見る</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#fff" />
+      </Pressable>
 
       <ForestScene forest={forest} editing={editing} onMove={moveForestTree} />
 
@@ -96,6 +107,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.number,
     fontSize: 28,
     color: colors.break,
+  },
+  community: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  communityTitle: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  communitySub: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 12,
+    marginTop: 1,
   },
   editRow: {
     flexDirection: 'row',
