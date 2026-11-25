@@ -1,25 +1,26 @@
 // アプリ全体で使う色と文字サイズ
 export const colors = {
-  bg: '#F7F5F0',
+  bg: '#F6F7F5',
   card: '#FFFFFF',
-  text: '#2B2A27',
-  sub: '#75706A',
-  faint: '#A9A39A',
-  border: '#E8E3D9',
-  track: '#EEE9DF',
-  work: '#EF6F5E',
-  break: '#3FAE7A',
-  longBreak: '#3A9DB5',
-  water: '#3B86D1',
-  premium: '#D19A1E',
+  text: '#1B1D1A',
+  sub: '#6B706A',
+  faint: '#A6ABA4',
+  border: '#E7E9E5',
+  track: '#EDEFEB',
+  accent: '#22A06B',
+  work: '#22A06B',
+  break: '#3A8FB7',
+  longBreak: '#6B6FD6',
+  water: '#3A8FB7',
+  premium: '#C8921A',
   danger: '#D2493D',
 };
 
 // tint はモードごとの背景色、soft はリングの下地の色
 export const MODES = {
-  work: { label: '集中タイム', short: '集中', color: colors.work, tint: '#FDEDE9', soft: '#F8D3CB', icon: '✏️' },
-  break: { label: '休憩タイム', short: '休憩', color: colors.break, tint: '#E5F5EC', soft: '#C4E8D4', icon: '☕' },
-  longBreak: { label: '長い休憩', short: '長い休憩', color: colors.longBreak, tint: '#E2F2F6', soft: '#C1E2EB', icon: '🛋️' },
+  work: { label: '集中', short: '集中', color: colors.work, tint: '#FFFFFF', soft: '#E3F3EA', icon: '' },
+  break: { label: '休憩', short: '休憩', color: colors.break, tint: '#FFFFFF', soft: '#E1EEF4', icon: '' },
+  longBreak: { label: '長い休憩', short: '長い休憩', color: colors.longBreak, tint: '#FFFFFF', soft: '#E7E8F8', icon: '' },
 };
 
 // 数字用の丸みのある字体（_layout.js で読み込む）

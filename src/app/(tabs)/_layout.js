@@ -8,7 +8,6 @@ import { colors, CONTENT_MAX_WIDTH } from '../../lib/theme';
 function icon(name) {
   return ({ color, focused }) => (
     <View style={styles.iconWrap}>
-      {focused && <View style={styles.indicator} />}
       <Ionicons name={focused ? name : `${name}-outline`} size={24} color={color} />
     </View>
   );
@@ -28,7 +27,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.work,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.faint,
         // 高さを決めておかないと、上の余白のぶん文字が下に押し出されて見えなくなる
         tabBarStyle: [styles.tabBar, { height: 60 + insets.bottom }],
@@ -57,17 +56,14 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: colors.card,
-    borderTopWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
     paddingTop: 6,
-    shadowColor: '#5B4A2E',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
+    elevation: 0,
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: 2,
   },
   iconWrap: {

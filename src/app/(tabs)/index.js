@@ -70,16 +70,11 @@ export default function TimerScreen() {
   // モード名と「あと○セットで長い休憩」（縦・横で共通）
   const modeInfo = (
     <View style={[styles.heroTop, landscape && styles.heroTopRow]}>
-      <View style={[styles.modePill, { backgroundColor: mode.color }]}>
-        <Text style={styles.modePillText}>
-          {mode.icon} {mode.label}
-        </Text>
+      <View style={styles.modeRow}>
+        <View style={[styles.modeDot, { backgroundColor: mode.color }]} />
+        <Text style={[styles.modeText, { color: mode.color }]}>{mode.label}</Text>
       </View>
-      {cycleText && (
-        <View style={[styles.cyclePill, { backgroundColor: mode.soft }]}>
-          <Text style={[styles.cycleText, { color: mode.color }]}>☕ {cycleText}</Text>
-        </View>
-      )}
+      {cycleText && <Text style={styles.cycleText}>{cycleText}</Text>}
     </View>
   );
 
@@ -121,7 +116,7 @@ export default function TimerScreen() {
           },
         ]}
       >
-        <ProgressRing size={ring} stroke={12} progress={progress} color={mode.color} trackColor={mode.soft}>
+        <ProgressRing size={ring} stroke={8} progress={progress} color={mode.color} trackColor={mode.soft}>
           <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
             <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
           </View>
@@ -149,7 +144,7 @@ export default function TimerScreen() {
         </Text>
         <View style={styles.todayPill}>
           <Text style={styles.todayText}>
-            {goalDone ? '🎉' : '🎯'} 今日 <Text style={styles.todayNum}>{today.sets}</Text>
+            {goalDone ? '達成 ' : '今日 '}<Text style={styles.todayNum}>{today.sets}</Text>
             <Text style={styles.todayGoal}>/{settings.dailyGoal}</Text>
           </Text>
         </View>
@@ -187,8 +182,8 @@ export default function TimerScreen() {
       {controls}
 
       <Text style={styles.treeLine} numberOfLines={1}>
-        🌳 {stage.name}　💧 {tree.water}/{WATER_TO_COMPLETE}
-        {nextStage ? `　次は${nextStage.name}まであと${untilNext}回` : '　森に植えられます'}
+        {stage.name} · 水やり {tree.water}/{WATER_TO_COMPLETE}
+        {nextStage ? ` · 次の成長まであと${untilNext}回` : ' · 森に植えられます'}
       </Text>
       {debugLink}
     </View>
@@ -267,7 +262,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   todayPill: {
-    backgroundColor: 'rgba(255,255,255,0.8)',
+    backgroundColor: colors.bg,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -325,28 +320,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 18,
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  modePillText: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 14,
+  modeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  cyclePill: {
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+  modeText: {
+    fontWeight: '700',
+    fontSize: 15,
+    letterSpacing: 1,
   },
   cycleText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    color: colors.faint,
+    fontWeight: '500',
   },
   ringInner: {
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 8,
@@ -389,21 +385,17 @@ const styles = StyleSheet.create({
     borderRadius: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
   circleBtn: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.card,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
   },
   pressed: {
     transform: [{ scale: 0.94 }],

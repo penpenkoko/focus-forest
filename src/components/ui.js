@@ -3,6 +3,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, fonts } from '../lib/theme';
 
+// 見出しの先頭の絵文字を外して、文字だけのすっきりした見出しにする
+const LEADING_EMOJI = /^(?:\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*\s*)+/u;
+export function plainTitle(title) {
+  return typeof title === 'string' ? title.replace(LEADING_EMOJI, '') : title;
+}
+
 // 各タブの上の大きな見出し（安全な余白込み）
 export function ScreenHeader({ title, subtitle, right }) {
   const insets = useSafeAreaInsets();
@@ -10,7 +16,7 @@ export function ScreenHeader({ title, subtitle, right }) {
     <View style={[styles.screenHeader, { paddingTop: insets.top + 10 }]}>
       <View style={{ flex: 1 }}>
         <Text style={styles.screenTitle} numberOfLines={1}>
-          {title}
+          {plainTitle(title)}
         </Text>
         {subtitle && (
           <Text style={styles.screenSubtitle} numberOfLines={1}>
@@ -31,7 +37,7 @@ export function Card({ title, right, children, style }) {
         <View style={styles.cardHeader}>
           {title && (
             <Text style={styles.cardTitle} numberOfLines={1}>
-              {title}
+              {plainTitle(title)}
             </Text>
           )}
           {right}
@@ -42,7 +48,7 @@ export function Card({ title, right, children, style }) {
   );
 }
 
-export function Button({ label, icon, color = colors.work, onPress, variant = 'solid', size = 'large', disabled }) {
+export function Button({ label, icon, color = colors.accent, onPress, variant = 'solid', size = 'large', disabled }) {
   const solid = variant === 'solid';
   return (
     <Pressable
@@ -147,28 +153,24 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   screenTitle: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: colors.text,
-    letterSpacing: 0.5,
+    letterSpacing: -0.5,
   },
   screenSubtitle: {
     fontSize: 13,
     color: colors.sub,
-    fontWeight: '600',
-    marginTop: 2,
+    fontWeight: '500',
+    marginTop: 4,
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 22,
+    borderRadius: 18,
     padding: 18,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#F0EBE1',
-    shadowColor: '#5B4A2E',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    marginBottom: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -179,8 +181,9 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     flexShrink: 1,
-    fontSize: font.heading,
+    fontSize: 16,
     fontWeight: '700',
+    letterSpacing: 0.2,
     color: colors.text,
   },
   button: {
@@ -188,8 +191,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 16,
-    borderRadius: 16,
+    paddingVertical: 15,
+    borderRadius: 14,
   },
   buttonSmall: {
     paddingVertical: 10,
@@ -197,7 +200,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   buttonText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
   },
   buttonTextSmall: {
@@ -207,10 +210,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     backgroundColor: colors.card,
   },
   chipText: {

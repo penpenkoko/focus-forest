@@ -66,7 +66,7 @@ export default function CalendarScreen() {
           {WEEK_LABELS.map((w, i) => (
             <Text
               key={w}
-              style={[styles.weekLabel, { width: cellSize }, i === 5 && { color: colors.water }, i === 6 && { color: colors.work }]}
+              style={[styles.weekLabel, { width: cellSize }, i === 5 && { color: colors.water }, i === 6 && { color: colors.danger }]}
             >
               {w}
             </Text>

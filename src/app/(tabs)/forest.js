@@ -39,13 +39,13 @@ export default function ForestScreen() {
       {forest.length > 0 && (
         <View style={styles.editRow}>
           <Text style={styles.editHint}>
-            {editing ? '✋ 木をドラッグして、好きな場所に植えかえよう' : '👆 木をタップすると揺れます'}
+            {editing ? '木をドラッグして、好きな場所に植えかえよう' : '木をタップすると揺れます'}
           </Text>
           <Pressable
             onPress={() => setEditing((e) => !e)}
             style={({ pressed }) => [styles.editBtn, editing && styles.editBtnOn, pressed && { opacity: 0.7 }]}
           >
-            <Text style={[styles.editBtnText, editing && { color: '#fff' }]}>{editing ? '✓ 完了' : '並べかえ'}</Text>
+            <Text style={[styles.editBtnText, editing && { color: '#fff' }]}>{editing ? '完了' : '並べかえ'}</Text>
           </Pressable>
         </View>
       )}
@@ -71,7 +71,7 @@ export default function ForestScreen() {
             <Text style={styles.currentType}>{getTreeType(tree.type).name}</Text>
             <Text style={styles.currentName}>{stage.name}</Text>
             <Text style={styles.sub}>
-              💧 {tree.water} / {WATER_TO_COMPLETE} 回
+              水やり {tree.water} / {WATER_TO_COMPLETE} 回
             </Text>
             <ProgressBar progress={tree.water / WATER_TO_COMPLETE} color={colors.water} />
           </View>

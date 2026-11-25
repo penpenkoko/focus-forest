@@ -57,7 +57,7 @@ export function DailyGoalCard({ sessions, settings }) {
       </View>
 
       {g.achieved ? (
-        <Status text="🎉 今日の目標を達成しました！" color={colors.break} />
+        <Status text="今日の目標を達成しました！" color={colors.break} />
       ) : (
         <>
           <MiniStats
@@ -68,9 +68,9 @@ export function DailyGoalCard({ sessions, settings }) {
             ]}
           />
           {g.achievable ? (
-            <Status text="今日中に達成できます 👍" color={colors.break} />
+            <Status text="今日中に達成できます" color={colors.break} />
           ) : (
-            <Status text="できるところまでがんばろう" color={colors.work} />
+            <Status text="できるところまでがんばろう" color={colors.danger} />
           )}
         </>
       )}
@@ -79,10 +79,10 @@ export function DailyGoalCard({ sessions, settings }) {
 }
 
 const PACE = {
-  achieved: { text: '🎉 今週の目標を達成しました！', color: colors.break },
-  ok: { text: 'このペースなら達成できます 👍', color: colors.break },
+  achieved: { text: '今週の目標を達成しました！', color: colors.break },
+  ok: { text: 'このペースなら達成できます', color: colors.break },
   hard: { text: '少しペースを上げよう 💪', color: colors.premium },
-  tough: { text: 'かなりきびしいペースです', color: colors.work },
+  tough: { text: 'かなりきびしいペースです', color: colors.danger },
 };
 
 export function WeeklyGoalCard({ sessions, settings }) {
@@ -149,7 +149,7 @@ export function ExamCard({ exam, sessions }) {
           <>
             <Text style={styles.avg}>最近の平均：1日 {formatMinutes(e.avgPerDay)}</Text>
             {e.onTrack ? (
-              <Status text="このペースなら間に合います 👍" color={colors.break} />
+              <Status text="このペースなら間に合います" color={colors.break} />
             ) : (
               <Status text="少し足りません。ペースを上げよう" color={colors.work} />
             )}

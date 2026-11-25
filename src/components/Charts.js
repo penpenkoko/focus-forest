@@ -25,7 +25,7 @@ export function BarChart({ days, goalMinutes }) {
                 width: dense ? '70%' : '60%',
                 height: Math.max(d.minutes > 0 ? 4 : 0, (d.minutes / max) * height),
                 borderRadius: 4,
-                backgroundColor: d.minutes >= goalMinutes ? colors.break : d.isToday ? colors.work : '#E7B9A9',
+                backgroundColor: d.minutes >= goalMinutes ? colors.break : d.isToday ? colors.work : '#CFE6D8',
               }}
             />
           </View>
