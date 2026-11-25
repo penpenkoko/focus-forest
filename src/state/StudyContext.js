@@ -17,7 +17,7 @@ import { earnedBadgeIds } from '../lib/badges';
 import { randomBreakMessage } from '../lib/messages';
 import { syncWidget } from '../lib/widgetSync';
 import { checkPremium } from '../lib/purchases';
-import { COMMUNITY_READY, deletePost, postSession, publishForest } from '../lib/community';
+import { COMMUNITY_READY, deletePost, postSession, publishForest, uploadUserData } from '../lib/community';
 import { getStage } from '../lib/treeStages';
 
 // アプリ全体のデータ。この形のまま端末に保存される
@@ -165,6 +165,18 @@ export function StudyProvider({ children }) {
       if (!now.has(id)) deletePost(id).catch(() => {});
     }
   }, [loaded, data.sessions]);
+
+  // ログインしているときは、記録が変わったら少し待ってから自動でバックアップする
+  const [lastBackupAt, setLastBackupAt] = useState(null);
+  useEffect(() => {
+    if (!loaded || !COMMUNITY_READY || !settings.accountEmail) return;
+    const id = setTimeout(() => {
+      uploadUserData(dataRef.current)
+        .then(() => setLastBackupAt(Date.now()))
+        .catch(() => {});
+    }, 8000);
+    return () => clearTimeout(id);
+  }, [loaded, data, settings.accountEmail]);
 
   // 毎日のリマインダー通知を、設定に合わせて予約・取り消しする
   useEffect(() => {
@@ -485,6 +497,7 @@ export function StudyProvider({ children }) {
     ...data,
     remaining,
     stopwatchElapsed: stopwatchSeconds(data.stopwatch, now),
+    lastBackupAt,
     totalSeconds: durationOf(timer.mode, settings),
     breakMessage,
     newBadges,

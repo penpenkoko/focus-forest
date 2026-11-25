@@ -95,6 +95,39 @@ create policy "reports insert" on public.reports for insert with check (reporter
 -- 通報の中身は、管理画面（Table Editor）からだけ見られる
 ```
 
+## 3-2. ログイン（バックアップ）用のテーブルを作る
+
+もう一度「SQL Editor」→「New query」で、これを実行します。
+
+```sql
+-- ログインした人の記録のバックアップ（本人しか読めない・書けない）
+create table public.user_data (
+  user_id uuid primary key references auth.users on delete cascade default auth.uid(),
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_data enable row level security;
+create policy "user_data own" on public.user_data for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+```
+
+## 3-3. ログインのメールを「6けたのコード」にする
+
+アプリは、メールに届く6けたのコードでログインします。
+
+1. 左のメニュー「Authentication」→「Emails」（または「Email Templates」）→「Magic Link」
+2. 本文を次のように書きかえて保存
+
+```
+<h2>勉強の木 ログインコード</h2>
+<p>アプリに次のコードを入力してください（1時間有効）</p>
+<p style="font-size:28px;letter-spacing:6px"><b>{{ .Token }}</b></p>
+```
+
+3. 「Authentication」→「Sign In / Providers」→「Email」がオンになっていることを確認
+
+※ 無料プランのメール送信は1時間に数通までです。たくさんの人が使うようになったら、
+「Authentication」→「Emails」→「SMTP Settings」で、Resend などのメール送信サービスをつないでください。
+
 ## 4. アプリにキーを入れる
 
 1. 左のメニュー「Project Settings」→「API」（または「Data API」と「API Keys」）

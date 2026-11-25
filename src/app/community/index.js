@@ -213,6 +213,13 @@ function ShareSettings() {
 
   return (
     <View>
+      {!settings.accountEmail && (
+        <Pressable onPress={() => router.push('/account')} style={styles.loginHint}>
+          <Ionicons name="person-circle-outline" size={20} color={colors.accent} />
+          <Text style={styles.loginHintText}>ログインしなくても公開できます。ログインすると機種変更しても引きつげます</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+        </Pressable>
+      )}
       <Card title="ニックネーム">
         <Text style={styles.hintText}>ほかの人に表示される名前です（12文字まで）。本名は使わないでください。</Text>
         <View style={styles.nameRow}>
@@ -317,6 +324,16 @@ const styles = StyleSheet.create({
   forestStat: { fontSize: 13, color: colors.sub, fontWeight: '600' },
   forestNum: { fontFamily: fonts.number, fontSize: 20, color: colors.accent },
   forestSub: { fontSize: 12, color: colors.sub },
+  loginHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#E8F5EE',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  loginHintText: { flex: 1, fontSize: 13, color: colors.text, lineHeight: 19 },
   hintText: { fontSize: 13, color: colors.sub, lineHeight: 19, marginTop: 8 },
   nameRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 },
   errorBox: { alignItems: 'center', gap: 12, marginTop: 30 },

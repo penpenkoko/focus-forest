@@ -44,6 +44,18 @@ export default function SettingsScreen() {
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <ScreenHeader title="設定" subtitle="目標・タイマー・科目などを変えられます" />
+      <Pressable onPress={() => router.push('/account')} style={({ pressed }) => [styles.account, pressed && { opacity: 0.7 }]}>
+        <View style={[styles.accountIcon, settings.accountEmail && { backgroundColor: colors.accent }]}>
+          <Ionicons name={settings.accountEmail ? 'person' : 'person-outline'} size={22} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.accountTitle}>{settings.accountEmail ? 'ログイン中' : 'ゲストで利用中'}</Text>
+          <Text style={styles.accountSub} numberOfLines={1}>
+            {settings.accountEmail || 'ログインすると記録をバックアップできます'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Pressable>
       {!premium && (
         <Pressable onPress={goPremium} style={styles.premiumBanner}>
           <Text style={styles.premiumEmoji}>🌸</Text>
@@ -289,6 +301,35 @@ function SubjectsCard() {
 }
 
 const styles = StyleSheet.create({
+  account: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  accountIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.faint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  accountSub: {
+    fontSize: 13,
+    color: colors.sub,
+    marginTop: 2,
+  },
   content: {
     paddingHorizontal: 16,
     paddingBottom: 40,

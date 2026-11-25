@@ -12,7 +12,9 @@ export const COMMUNITY_READY = SUPABASE_URL !== '' && SUPABASE_ANON_KEY !== '';
 
 const SESSION_KEY = 'community/session';
 
-// ---- ログイン（名前もメールもいらない「匿名ログイン」） ----
+// ---- ログイン ----
+// ログインしていない人も、裏で「匿名ユーザー」になってみんなの森を使える。
+// メールアドレスでログインすると、記録をサーバーにバックアップできる（機種変更しても引きつげる）。
 
 let sessionCache = null;
 
@@ -22,20 +24,37 @@ async function saveSession(json) {
     refreshToken: json.refresh_token,
     expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
     userId: json.user?.id,
+    email: json.user?.email || null,
+    isAnonymous: json.user?.is_anonymous ?? !json.user?.email,
   };
   await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(sessionCache));
   return sessionCache;
 }
 
-async function authRequest(path, body) {
+async function authRequest(path, body, token) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
     method: 'POST',
-    headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
     body: JSON.stringify(body),
   });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.msg || json.error_description || '接続できませんでした');
+  const text = await res.text();
+  const json = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new Error(authErrorText(json));
   return json;
+}
+
+// サーバーのエラーを、わかりやすい日本語にする
+function authErrorText(json) {
+  const msg = String(json.msg || json.error_description || json.message || '');
+  if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'コードがちがうか、期限が切れています';
+  if (/rate limit|too many|seconds/i.test(msg)) return '少し時間をおいてから、もう一度ためしてください';
+  if (/email/i.test(msg) && /invalid/i.test(msg)) return 'メールアドレスの形がちがいます';
+  if (/anonymous/i.test(msg)) return 'サーバーの「匿名ログイン」がオフになっています';
+  return msg || '接続できませんでした';
 }
 
 // ログイン状態を返す（なければ匿名ユーザーを作る。期限切れなら更新する）
@@ -55,6 +74,63 @@ async function getSession() {
     }
   }
   return sessionCache;
+}
+
+// いまのログイン状態 { loggedIn, email }（サーバー未設定なら null）
+export async function getAccount() {
+  if (!COMMUNITY_READY) return null;
+  if (!sessionCache) {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    if (raw) sessionCache = JSON.parse(raw);
+  }
+  return { loggedIn: !!sessionCache && !sessionCache.isAnonymous, email: sessionCache?.email ?? null };
+}
+
+// ① メールに6けたのログインコードを送る（はじめての人は自動で登録される）
+export async function sendLoginCode(email) {
+  if (!COMMUNITY_READY) throw new Error('サーバーの準備がまだです');
+  await authRequest('otp', { email: email.trim(), create_user: true });
+}
+
+// ② 届いたコードでログインする
+export async function verifyLoginCode(email, code) {
+  const json = await authRequest('verify', { type: 'email', email: email.trim(), token: code.trim() });
+  // ゲストのときに公開していた森は、ゲスト側から消しておく（ログイン後にあらためて公開される）
+  const guest = sessionCache;
+  if (guest?.isAnonymous) {
+    fetch(`${SUPABASE_URL}/rest/v1/forests?user_id=eq.${guest.userId}`, {
+      method: 'DELETE',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${guest.accessToken}` },
+    }).catch(() => {});
+  }
+  return saveSession(json);
+}
+
+export async function logout() {
+  const s = sessionCache;
+  sessionCache = null;
+  await AsyncStorage.removeItem(SESSION_KEY);
+  if (s?.accessToken) authRequest('logout', {}, s.accessToken).catch(() => {});
+}
+
+// ---- 記録のバックアップ（ログインしている人だけ） ----
+
+export async function uploadUserData(data) {
+  const me = await getSession();
+  if (me.isAnonymous) return;
+  await rest('user_data?on_conflict=user_id', {
+    method: 'POST',
+    body: { user_id: me.userId, data, updated_at: new Date().toISOString() },
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+}
+
+// サーバーにあるバックアップ { data, updated_at }（なければ null）
+export async function downloadUserData() {
+  const me = await getSession();
+  if (me.isAnonymous) return null;
+  const rows = await rest(`user_data?select=data,updated_at&user_id=eq.${me.userId}&limit=1`);
+  return rows?.[0] ?? null;
 }
 
 export async function myUserId() {

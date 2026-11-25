@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   shareMemo: false, // タイムラインにメモものせる
   nickname: '',
   blockedForests: [], // 見ないことにした人（ユーザーID）
+  accountEmail: '', // ログインしているメールアドレス（ゲストは空）
 };
 
 // 無料で選べる時間のプリセット
