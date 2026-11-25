@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },

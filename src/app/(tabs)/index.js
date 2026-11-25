@@ -283,10 +283,19 @@ export default function TimerScreen() {
 
       {controls}
 
+      {study.sessions.length === 0 && timer.status === 'idle' && !swActive ? (
+        // はじめて使う人への案内
+        <Text style={styles.firstHint}>
+          {isStopwatch
+            ? `▶で計測スタート。${settings.workMinutes}分ごとに木に水やりできます`
+            : `▶を押すと${settings.workMinutes}分の集中が始まります。終わったら木に水やり`}
+        </Text>
+      ) : (
       <Text style={styles.treeLine} numberOfLines={1}>
         {stage.name} · 水やり {tree.water}/{WATER_TO_COMPLETE}
         {nextStage ? ` · 次の成長まであと${untilNext}回` : ' · 森に植えられます'}
       </Text>
+      )}
       {debugLink}
     </View>
   );
@@ -330,7 +339,7 @@ function MainButton({ icon, color, label, onPress }) {
 
 function CircleButton({ icon, label, onPress, disabled }) {
   return (
-    <View style={[styles.buttonCol, disabled && { opacity: 0.3 }]}>
+    <View style={[styles.buttonCol, disabled && { opacity: 0.35 }]}>
       {/* 真ん中の大きなボタンと同じ高さの枠に入れて、下の文字の高さをそろえる */}
       <View style={styles.buttonSlot}>
         <Pressable
@@ -438,6 +447,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  firstHint: {
+    textAlign: 'center',
+    fontSize: 13,
+    color: colors.accent,
+    fontWeight: '700',
+    marginTop: 8,
+    lineHeight: 19,
   },
   treeLine: {
     textAlign: 'center',

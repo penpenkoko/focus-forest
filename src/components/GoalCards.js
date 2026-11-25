@@ -12,7 +12,7 @@ function MiniStats({ items }) {
     <View style={styles.mini}>
       {items.map((it) => (
         <View key={it.label} style={styles.miniItem}>
-          <Text style={styles.miniLabel} numberOfLines={1}>
+          <Text style={styles.miniLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {it.label}
           </Text>
           <Text style={[styles.miniValue, it.color && { color: it.color }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -64,7 +64,7 @@ export function DailyGoalCard({ sessions, settings }) {
             items={[
               { label: 'あと', value: `${g.remainingSets}セット` },
               { label: '必要な時間', value: formatMinutes(g.minutesNeeded) },
-              { label: '今から始めると', value: g.achievable ? `${formatClock(g.finishAt)}ごろ` : '日をまたぐ' },
+              { label: '終わる時刻', value: g.achievable ? `${formatClock(g.finishAt)}ごろ` : '日をまたぐ' },
             ]}
           />
           {g.achievable ? (
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   miniLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.sub,
     fontWeight: '600',
   },

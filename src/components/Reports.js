@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   sessionBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   sessionDate: { width: 44 },
   sessionDay: { fontSize: 14, fontWeight: '700', color: colors.text },
-  sessionTime: { fontSize: 11, color: colors.faint },
+  sessionTime: { fontSize: 12, color: colors.sub },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   sessionSubject: { fontSize: 15, fontWeight: '600', color: colors.text },
   sessionMaterial: { fontSize: 13, fontWeight: '400', color: colors.sub },

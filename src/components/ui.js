@@ -69,6 +69,24 @@ export function Button({ label, icon, color = colors.accent, onPress, variant = 
   );
 }
 
+// 2〜4個から1つを選ぶ切りかえ。options = [[値, 表示名], ...]
+export function Segment({ value, onChange, options, style }) {
+  return (
+    <View style={[styles.segment, style]}>
+      {options.map(([key, label]) => {
+        const on = value === key;
+        return (
+          <Pressable key={key} onPress={() => onChange(key)} style={[styles.segmentItem, on && styles.segmentOn]}>
+            <Text style={[styles.segmentText, on && styles.segmentTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // 選択式の小さなボタン
 export function Chip({ label, selected, color = colors.text, onPress, locked }) {
   return (
@@ -206,6 +224,35 @@ const styles = StyleSheet.create({
   buttonTextSmall: {
     fontSize: 14,
   },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.track,
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 14,
+  },
+  segmentItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  segmentOn: {
+    backgroundColor: colors.card,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  segmentText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.sub,
+  },
+  segmentTextOn: {
+    color: colors.text,
+    fontWeight: '700',
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -266,7 +313,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   rowSub: {
-    fontSize: font.small,
+    fontSize: 13,
     color: colors.sub,
     marginTop: 2,
   },

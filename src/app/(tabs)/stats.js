@@ -5,7 +5,7 @@ import TodoCard from '../../components/TodoCard';
 import { MaterialsCard, RecentSessionsCard, SubjectDonut, WeekReportCard } from '../../components/Reports';
 import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
-import { Card, Chip, ScreenHeader } from '../../components/ui';
+import { Card, Chip, ScreenHeader, Segment } from '../../components/ui';
 import { DailyGoalCard, ExamCard, WeeklyGoalCard } from '../../components/GoalCards';
 import { BarChart } from '../../components/Charts';
 import { colors, fonts } from '../../lib/theme';
@@ -17,6 +17,8 @@ export default function StatsScreen() {
   const { sessions, settings, subjects, premium } = study;
   const [range, setRange] = useState(7);
   const [subjectRange, setSubjectRange] = useState(7);
+  // 長くなりすぎないよう、3つに分けて表示する
+  const [section, setSection] = useState('goal');
 
   const today = todayTotals(sessions);
   const totalMinutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
@@ -30,9 +32,34 @@ export default function StatsScreen() {
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <ScreenHeader title="目標・記録" subtitle="目標の進み具合と、これまでの勉強" />
-      <DailyGoalCard sessions={sessions} settings={settings} />
-      <WeeklyGoalCard sessions={sessions} settings={settings} />
-      <ExamCard exam={study.exam} sessions={sessions} />
+      <Segment
+        value={section}
+        onChange={setSection}
+        options={[
+          ['goal', '目標'],
+          ['log', '記録'],
+          ['analysis', '分析'],
+        ]}
+      />
+
+      {section === 'goal' && (
+        <>
+          <DailyGoalCard sessions={sessions} settings={settings} />
+          <TodoCard />
+          <WeeklyGoalCard sessions={sessions} settings={settings} />
+          <ExamCard exam={study.exam} sessions={sessions} />
+        </>
+      )}
+
+      {section === 'log' && (
+        <>
+          <RecentSessionsCard limit={30} />
+          <MaterialsCard />
+        </>
+      )}
+
+      {section === 'analysis' && (
+        <>
       <WeekReportCard />
 
       <View style={styles.tiles}>
@@ -66,9 +93,6 @@ export default function StatsScreen() {
         <SubjectDonut items={minutesBySubject(sessions, subjects, subjectRange || undefined)} />
       </Card>
 
-      <RecentSessionsCard />
-      <MaterialsCard />
-      <TodoCard />
 
       <Card title={`🏅 バッジ  ${earned.length} / ${BADGES.length}`}>
         <View style={styles.badges}>
@@ -90,6 +114,8 @@ export default function StatsScreen() {
           })}
         </View>
       </Card>
+        </>
+      )}
     </KeyboardAwareScroll>
   );
 }
@@ -170,7 +196,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   badgeDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.sub,
     textAlign: 'center',
     marginTop: 2,
