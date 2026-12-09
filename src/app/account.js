@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -40,8 +41,8 @@ export default function AccountScreen() {
     return (
       <View style={styles.center}>
         <Ionicons name="cloud-offline-outline" size={44} color={colors.faint} />
-        <Text style={styles.centerTitle}>ログインは準備中です</Text>
-        <Text style={styles.centerText}>ログインしなくても、アプリはすべて使えます。</Text>
+        <Text style={styles.centerTitle}>{t('ログインは準備中です', 'Sign-in is coming soon')}</Text>
+        <Text style={styles.centerText}>{t('ログインしなくても、アプリはすべて使えます。', 'You can use the whole app without signing in.')}</Text>
       </View>
     );
   }
@@ -50,7 +51,7 @@ export default function AccountScreen() {
   const localData = () => JSON.parse(study.exportData()).data;
 
   const done = (title) =>
-    Alert.alert(title, '記録は自動でバックアップされます', [{ text: 'OK', onPress: () => router.back() }]);
+    Alert.alert(title, t('記録は自動でバックアップされます', 'Your records are backed up automatically'), [{ text: 'OK', onPress: () => router.back() }]);
 
   // 別の端末でログインしたとき：サーバーのバックアップとこの端末の記録のどちらを使うか決める
   const restoreOrUpload = async (userEmail) => {
@@ -63,25 +64,25 @@ export default function AccountScreen() {
       );
     if (!remote || remoteCount === 0) {
       await uploadUserData(localData()).catch(() => {});
-      return done('ログインしました');
+      return done(t('ログインしました', 'Signed in'));
     }
     if (localCount === 0) {
       applyRemote();
-      return done('記録を戻しました');
+      return done(t('記録を戻しました', 'Records restored'));
     }
-    Alert.alert('記録がサーバーにもあります', `サーバー：${remoteCount}回分\nこの端末：${localCount}回分\nどちらを使いますか？`, [
+    Alert.alert('記録がサーバーにもあります', t(`サーバー：${remoteCount}回分\nこの端末：${localCount}回分\nどちらを使いますか？`, `Server: ${remoteCount} sessions\nThis device: ${localCount} sessions\nWhich one do you want to use?`), [
       {
-        text: 'サーバーの記録',
+        text: t('サーバーの記録', 'Server records'),
         onPress: () => {
           applyRemote();
-          done('記録を戻しました');
+          done(t('記録を戻しました', 'Records restored'));
         },
       },
       {
-        text: 'この端末の記録',
+        text: t('この端末の記録', 'This device'),
         onPress: async () => {
           await uploadUserData(localData()).catch(() => {});
-          done('ログインしました');
+          done(t('ログインしました', 'Signed in'));
         },
       },
     ]);
@@ -97,7 +98,7 @@ export default function AccountScreen() {
         updateSettings({ accountEmail: res.email });
         setAccount({ loggedIn: true, email: res.email });
         await uploadUserData(localData()).catch(() => {});
-        done('登録しました');
+        done(t('登録しました', 'Account created'));
       } else {
         const res = await signIn(email, password);
         updateSettings({ accountEmail: res.email });
@@ -105,7 +106,7 @@ export default function AccountScreen() {
         await restoreOrUpload(res.email);
       }
     } catch (e) {
-      Alert.alert(mode === 'register' ? '登録できませんでした' : 'ログインできませんでした', authErrorText(e));
+      Alert.alert(mode === 'register' ? t('登録できませんでした', 'Could not sign up') : t('ログインできませんでした', 'Could not sign in'), authErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -115,17 +116,17 @@ export default function AccountScreen() {
     if (!EMAIL_RE.test(email.trim())) return Alert.alert('上にメールアドレスを入れてから押してください');
     try {
       await resetPassword(email);
-      Alert.alert('メールを送りました', 'メールのリンクから、新しいパスワードを決めてください');
+      Alert.alert('メールを送りました', t('メールのリンクから、新しいパスワードを決めてください', 'Use the link in the email to set a new password'));
     } catch (e) {
       Alert.alert('送れませんでした', authErrorText(e));
     }
   };
 
   const signOutNow = () => {
-    Alert.alert('ログアウトしますか？', 'この端末の記録はそのまま残ります。もう一度ログインすると、またバックアップされます', [
-      { text: 'キャンセル', style: 'cancel' },
+    Alert.alert('ログアウトしますか？', t('この端末の記録はそのまま残ります。もう一度ログインすると、またバックアップされます', 'Records on this device stay. Sign in again to resume backups.'), [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
-        text: 'ログアウト',
+        text: t('ログアウト', 'Sign out'),
         style: 'destructive',
         onPress: async () => {
           await logout().catch(() => {});
@@ -158,24 +159,24 @@ export default function AccountScreen() {
           <View style={styles.avatar}>
             <Ionicons name="person" size={30} color="#fff" />
           </View>
-          <Text style={styles.heroTitle}>ログイン中</Text>
+          <Text style={styles.heroTitle}>{t('ログイン中', 'Signed in')}</Text>
           <Text style={styles.heroSub}>{account.email ?? settings.accountEmail}</Text>
         </View>
-        <Card title="バックアップ">
+        <Card title={t('バックアップ', 'Backup')}>
           <Text style={styles.text}>
-            記録は自動でサーバーに保存されます。機種変更したときは、同じメールアドレスでログインすると元に戻せます。
+            {t('記録は自動でサーバーに保存されます。機種変更したときは、同じメールアドレスでログインすると元に戻せます。', 'Your records are saved to the server automatically. On a new phone, sign in with the same email to restore them.')}
           </Text>
           {last && (
             <Text style={styles.small}>
-              最後のバックアップ：{last.getHours()}:{String(last.getMinutes()).padStart(2, '0')}
+              {t('最後のバックアップ：', 'Last backup: ')}{last.getHours()}:{String(last.getMinutes()).padStart(2, '0')}
             </Text>
           )}
           <View style={{ marginTop: 12 }}>
-            <Button label="今すぐバックアップ" icon="cloud-upload-outline" size="small" variant="outline" onPress={backupNow} disabled={busy} />
+            <Button label={t('今すぐバックアップ', 'Back up now')} icon="cloud-upload-outline" size="small" variant="outline" onPress={backupNow} disabled={busy} />
           </View>
         </Card>
         <Card>
-          <Row label="ログアウト" onPress={signOutNow} right={<Ionicons name="log-out-outline" size={20} color={colors.danger} />} last />
+          <Row label={t('ログアウト', 'Sign out')} onPress={signOutNow} right={<Ionicons name="log-out-outline" size={20} color={colors.danger} />} last />
         </Card>
       </KeyboardAwareScroll>
     );
@@ -188,27 +189,27 @@ export default function AccountScreen() {
         <View style={[styles.avatar, { backgroundColor: colors.faint }]}>
           <Ionicons name="person-outline" size={30} color="#fff" />
         </View>
-        <Text style={styles.heroTitle}>ゲストで利用中</Text>
-        <Text style={styles.heroSub}>ログインしなくても、アプリはすべて使えます</Text>
+        <Text style={styles.heroTitle}>{t('ゲストで利用中', 'Using as a guest')}</Text>
+        <Text style={styles.heroSub}>{t('ログインしなくても、アプリはすべて使えます', 'You can use the whole app without signing in')}</Text>
       </View>
 
-      <Card title="登録するとできること">
-        <Benefit icon="cloud-done-outline" text="記録が自動でバックアップされる" />
-        <Benefit icon="phone-portrait-outline" text="機種変更しても、記録・森・投稿を引きつげる" />
-        <Benefit icon="sparkles-outline" text="いまの記録はそのまま。登録は30秒で終わります" />
+      <Card title={t('登録するとできること', 'With an account you can')}>
+        <Benefit icon="cloud-done-outline" text={t('記録が自動でバックアップされる', 'Back up your records automatically')} />
+        <Benefit icon="phone-portrait-outline" text={t('機種変更しても、記録・森・投稿を引きつげる', 'Keep your records, forest and posts on a new phone')} />
+        <Benefit icon="sparkles-outline" text={t('いまの記録はそのまま。登録は30秒で終わります', 'Your current records stay. Signing up takes 30 seconds')} />
       </Card>
 
       <Segment
         value={mode}
         onChange={setMode}
         options={[
-          ['register', 'はじめて登録'],
-          ['login', '登録ずみの人'],
+          ['register', t('はじめて登録', 'Sign up')],
+          ['login', t('登録ずみの人', 'Sign in')],
         ]}
       />
 
       <Card>
-        <Text style={styles.label}>メールアドレス</Text>
+        <Text style={styles.label}>{t('メールアドレス', 'Email')}</Text>
         <Field
           value={email}
           onChangeText={setEmail}
@@ -220,12 +221,12 @@ export default function AccountScreen() {
           textContentType="emailAddress"
           returnKeyType="next"
         />
-        <Text style={styles.label}>パスワード（6文字以上）</Text>
+        <Text style={styles.label}>{t('パスワード（6文字以上）', 'Password (6+ characters)')}</Text>
         <View>
           <Field
             value={password}
             onChangeText={setPassword}
-            placeholder="パスワード"
+            placeholder={t('パスワード', 'Password')}
             secureTextEntry={!showPw}
             autoCapitalize="none"
             autoCorrect={false}
@@ -241,7 +242,7 @@ export default function AccountScreen() {
         </View>
         <View style={{ marginTop: 14 }}>
           <Button
-            label={mode === 'register' ? '登録する' : 'ログイン'}
+            label={mode === 'register' ? t('登録する', 'Sign up') : t('ログイン', 'Sign in')}
             icon={mode === 'register' ? 'person-add-outline' : 'log-in-outline'}
             onPress={submit}
             disabled={busy || !email.trim() || !password}
@@ -249,11 +250,11 @@ export default function AccountScreen() {
         </View>
         {mode === 'login' && (
           <Pressable onPress={forgot} style={{ marginTop: 12, alignSelf: 'center' }} hitSlop={8}>
-            <Text style={styles.link}>パスワードを忘れたとき</Text>
+            <Text style={styles.link}>{t('パスワードを忘れたとき', 'Forgot password?')}</Text>
           </Pressable>
         )}
         {mode === 'register' && (
-          <Text style={styles.small}>iPhoneのパスワード自動入力を使うと、強いパスワードを作って覚えてくれます</Text>
+          <Text style={styles.small}>{t('iPhoneのパスワード自動入力を使うと、強いパスワードを作って覚えてくれます', 'iPhone password AutoFill can create and remember a strong password for you')}</Text>
         )}
       </Card>
       {busy && <ActivityIndicator color={colors.accent} />}

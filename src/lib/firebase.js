@@ -10,15 +10,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ▼ Firebase コンソール →「プロジェクトの設定」→「マイアプリ（ウェブアプリ）」の firebaseConfig をここに貼る
 const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyBrd6S80-OHD1N7uiJNYyWDPaEB7qwrFa4',
+  authDomain: 'focus-forest-157r7.firebaseapp.com',
+  projectId: 'focus-forest-157r7',
+  storageBucket: 'focus-forest-157r7.firebasestorage.app',
+  messagingSenderId: '263535745781',
+  appId: '1:263535745781:web:2c54c32186e29bd94ac3bc',
 };
 
 export const FIREBASE_READY = firebaseConfig.apiKey !== '' && firebaseConfig.projectId !== '';
+
+// 写真の保存先（Cloud Storage）が使えるか。false にすると、写真なしの投稿だけになる
+export const STORAGE_READY = true;
 
 let services = null;
 

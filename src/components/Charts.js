@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../lib/theme';
 import { formatMinutes } from '../lib/stats';
+import { t } from '../lib/i18n';
 
 // 日ごとの勉強時間の棒グラフ。days = [{ key, label, minutes, isToday }]
 export function BarChart({ days, goalMinutes }) {
@@ -14,7 +15,7 @@ export function BarChart({ days, goalMinutes }) {
         {days.every((d) => d.minutes === 0) && (
           <View style={styles.chartEmpty}>
             <Text style={styles.chartEmptyEmoji}>📊</Text>
-            <Text style={styles.chartEmptyText}>1セット終えると、ここにグラフが出ます</Text>
+            <Text style={styles.chartEmptyText}>{t('1セット終えると、ここにグラフが出ます', 'Finish a set to see your chart here')}</Text>
           </View>
         )}
         {days.map((d, i) => (
@@ -41,11 +42,11 @@ export function BarChart({ days, goalMinutes }) {
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, { backgroundColor: colors.break }]} />
-          <Text style={styles.legendText}>目標達成</Text>
+          <Text style={styles.legendText}>{t('目標達成', 'Goal reached')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={styles.legendLine} />
-          <Text style={styles.legendText}>1日の目標 {formatMinutes(goalMinutes)}</Text>
+          <Text style={styles.legendText}>{t('1日の目標 ', 'Daily goal ')}{formatMinutes(goalMinutes)}</Text>
         </View>
       </View>
     </View>
@@ -55,7 +56,7 @@ export function BarChart({ days, goalMinutes }) {
 // 科目ごとの横棒。items = [{ id, name, color, minutes }]
 export function SubjectBars({ items }) {
   if (!items.length) {
-    return <Text style={styles.empty}>📚 勉強すると、科目ごとの時間がここに出ます</Text>;
+    return <Text style={styles.empty}>{t('📚 勉強すると、科目ごとの時間がここに出ます', '📚 Study to see time per subject here')}</Text>;
   }
   const total = items.reduce((sum, x) => sum + x.minutes, 0);
   return (

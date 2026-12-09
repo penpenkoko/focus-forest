@@ -3,15 +3,28 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'reac
 import { useStudy } from '../state/StudyContext';
 import { BADGES } from '../lib/badges';
 import { colors } from '../lib/theme';
+import { router } from 'expo-router';
 import GrowingTreeArt from './GrowingTreeArt';
+import { getColor } from '../lib/collection';
+import { getTreeType } from '../lib/treeStages';
+import { WATER_TO_COMPLETE } from '../lib/config';
+import { t } from '../lib/i18n';
 
-const STAGE_MESSAGES = {
-  芽ばえ: '小さな芽が出ました。いいスタート！',
-  若葉: '葉っぱが増えてきました',
-  若木: 'しっかりした木になってきました',
-  大きな木: 'ここまで続けられてすごい！',
-  大樹: '立派な大樹に育ちました！森に植えよう',
-};
+// 成長したときのひとこと（日本語と英語の段階の名前、どちらでも引ける）
+const STAGE_MESSAGES = [
+  [['芽ばえ', 'Sprout'], '小さな芽が出ました。いいスタート！', 'A little sprout came up. Great start!'],
+  [['若葉', 'Leaves'], '葉っぱが増えてきました', 'More leaves are growing'],
+  [['つぼみ', 'Bud'], 'つぼみがふくらんできました', 'The bud is getting bigger'],
+  [['咲きはじめ', 'Blooming'], '花が咲きはじめました！', "It's starting to bloom!"],
+  [['満開', 'Full bloom'], '満開になりました！森に植えよう', "It's in full bloom! Plant it in your forest"],
+  [['若木', 'Sapling'], 'しっかりした木になってきました', "It's becoming a sturdy tree"],
+  [['大きな木', 'Big tree'], 'ここまで続けられてすごい！', 'Amazing work getting this far!'],
+  [['大樹', 'Grand tree'], '立派な大樹に育ちました！森に植えよう', 'It grew into a grand tree! Plant it in your forest'],
+];
+function stageMessage(name) {
+  const m = STAGE_MESSAGES.find(([names]) => names.includes(name));
+  return m ? t(m[1], m[2]) : t('この調子でがんばろう', 'Keep it up!');
+}
 
 const SPARKLES = [
   { e: '✨', x: '12%', y: '8%', r: '-15deg' },
@@ -22,7 +35,7 @@ const SPARKLES = [
 
 // 木が育ったとき・森に植えたとき・バッジをもらったときのお祝いカード
 export default function Celebration() {
-  const { celebration, dismissCelebration } = useStudy();
+  const { celebration, dismissCelebration, plantTree } = useStudy();
   const [visible, setVisible] = useState(false);
   const pop = useRef(new Animated.Value(0)).current;
 
@@ -51,16 +64,25 @@ export default function Celebration() {
   if (celebration.kind === 'stage') {
     const s = celebration.stage;
     art = <GrowingTreeArt water={celebration.water} type={celebration.type} width={130} height={130} />;
-    title = `${s.name}に成長しました！`;
-    message = STAGE_MESSAGES[s.name] ?? 'この調子でがんばろう';
+    title = t(`${s.name}に成長しました！`, `It grew into: ${s.name}!`);
+    message = stageMessage(s.name);
   } else if (celebration.kind === 'forest') {
-    art = <Text style={styles.artEmoji}>🏞️</Text>;
-    title = '森に木を植えました！';
-    message = `あなたの森は ${celebration.count} 本になりました`;
+    const c = getColor(celebration.type, celebration.color);
+    art = <GrowingTreeArt water={WATER_TO_COMPLETE} type={celebration.type} color={celebration.color} width={130} height={130} />;
+    title = celebration.isTree ? t('森に木を植えました！', 'You planted a tree!') : t('森に花を植えました！', 'You planted a flower!');
+    const label = t(`${getTreeType(celebration.type).name}（${c.name}）`, `${getTreeType(celebration.type).name} (${c.name})`);
+    message = celebration.newEntry
+      ? t(
+          `${c.rare ? '✨レア！ ' : ''}${label} が図鑑に登録されました！
+あなたの森は ${celebration.count} 本になりました`,
+          `${c.rare ? '✨Rare! ' : ''}${label} was added to your plant book!
+Your forest now has ${celebration.count} plants`
+        )
+      : t(`${label}を植えました。あなたの森は ${celebration.count} 本になりました`, `You planted ${label}. Your forest now has ${celebration.count} plants`);
   } else {
     art = <Text style={styles.artEmoji}>🏅</Text>;
-    title = 'バッジを獲得しました！';
-    message = 'コツコツ続けた証です';
+    title = t('バッジを獲得しました！', 'You earned a badge!');
+    message = t('コツコツ続けた証です', 'Proof of your steady effort');
   }
 
   return (
@@ -95,12 +117,45 @@ export default function Celebration() {
             </View>
           )}
 
-          <Pressable
-            onPress={dismissCelebration}
-            style={({ pressed }) => [styles.button, pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] }]}
-          >
-            <Text style={styles.buttonText}>やったね！</Text>
-          </Pressable>
+          {celebration.kind === 'forest' ? (
+            <>
+              <Pressable
+                onPress={() => {
+                  dismissCelebration();
+                  router.push('/seeds');
+                }}
+                style={({ pressed }) => [styles.button, pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] }]}
+              >
+                <Text style={styles.buttonText}>{t('次の種をえらぶ', 'Choose next seed')}</Text>
+              </Pressable>
+              <Pressable onPress={dismissCelebration} style={styles.subButton} hitSlop={8}>
+                <Text style={styles.subButtonText}>{t('同じ種類でつづける', 'Keep the same kind')}</Text>
+              </Pressable>
+            </>
+          ) : celebration.complete ? (
+            // 満開になったら、そのまま森に植えられる
+            <>
+              <Pressable
+                onPress={() => {
+                  dismissCelebration();
+                  plantTree();
+                }}
+                style={({ pressed }) => [styles.button, pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] }]}
+              >
+                <Text style={styles.buttonText}>{t('🌷 森に植える', '🌷 Plant it in the forest')}</Text>
+              </Pressable>
+              <Pressable onPress={dismissCelebration} style={styles.subButton} hitSlop={8}>
+                <Text style={styles.subButtonText}>{t('あとで植える', 'Plant later')}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              onPress={dismissCelebration}
+              style={({ pressed }) => [styles.button, pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] }]}
+            >
+              <Text style={styles.buttonText}>{t('やったね！', 'Yay!')}</Text>
+            </Pressable>
+          )}
         </Animated.View>
       </View>
     </Modal>
@@ -108,6 +163,14 @@ export default function Celebration() {
 }
 
 const styles = StyleSheet.create({
+  subButton: {
+    marginTop: 12,
+  },
+  subButtonText: {
+    color: colors.sub,
+    fontWeight: '700',
+    fontSize: 14,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(30, 28, 24, 0.45)',

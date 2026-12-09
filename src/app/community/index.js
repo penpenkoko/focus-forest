@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { t } from '../../lib/i18n';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { ErrorBox, PostItem, usePostActions } from '../../components/CommunityParts';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -19,29 +20,35 @@ import {
 } from '../../lib/community';
 
 export default function CommunityScreen() {
-  const study = useStudy();
+  return <CommunityBody />;
+}
+
+// 「みんな」タブ（(tabs)/everyone.js）からも同じ中身を使う。header はタブ用の大きな見出し
+export function CommunityBody({ header }) {
   const { tab } = useLocalSearchParams();
-  const [section, setSection] = useState(tab || (study.settings.nickname ? 'timeline' : 'settings'));
+  // 見るだけならニックネームはいらないので、最初はいつもタイムライン（みんなの投稿）を開く
+  const [section, setSection] = useState(tab || 'timeline');
 
   if (!COMMUNITY_READY) {
     return (
       <View style={styles.center}>
         <Ionicons name="people-outline" size={48} color={colors.faint} />
-        <Text style={styles.centerTitle}>みんなの森は準備中です</Text>
-        <Text style={styles.centerText}>サーバーの設定が終わると、ほかの人の森や勉強のタイムラインが見られるようになります。</Text>
+        <Text style={styles.centerTitle}>{t('みんなの森は準備中です', 'Community forests are coming soon')}</Text>
+        <Text style={styles.centerText}>{t('サーバーの設定が終わると、ほかの人の森や勉強のタイムラインが見られるようになります。', 'Once the server is set up, you\'ll be able to see other people\'s forests and study timeline.')}</Text>
       </View>
     );
   }
 
   return (
-    <KeyboardAwareScroll contentContainerStyle={styles.content}>
+    <KeyboardAwareScroll contentContainerStyle={[styles.content, header && { paddingTop: 0 }]}>
+      {header}
       <Segment
         value={section}
         onChange={setSection}
         options={[
-          ['timeline', 'タイムライン'],
-          ['forests', 'みんなの森'],
-          ['settings', '公開の設定'],
+          ['timeline', t('タイムライン', 'Timeline')],
+          ['forests', t('みんなの森', 'Forests')],
+          ['settings', t('公開の設定', 'Sharing')],
         ]}
       />
       {section === 'timeline' && <Timeline />}
@@ -83,13 +90,13 @@ function Timeline() {
         style={({ pressed }) => [styles.compose, pressed && { opacity: 0.85 }]}
       >
         <Ionicons name="create-outline" size={20} color="#fff" />
-        <Text style={styles.composeText}>投稿する</Text>
+        <Text style={styles.composeText}>{t('投稿する', 'Post')}</Text>
       </Pressable>
 
       <View style={styles.filterRow}>
         {[
-          ['all', 'みんな'],
-          ['mine', '自分の投稿'],
+          ['all', t('みんな', 'Everyone')],
+          ['mine', t('自分の投稿', 'My post')],
         ].map(([k, label]) => (
           <Pressable key={k} onPress={() => setFilter(k)} style={[styles.filter, filter === k && styles.filterOn]}>
             <Text style={[styles.filterText, filter === k && styles.filterTextOn]}>{label}</Text>
@@ -98,15 +105,12 @@ function Timeline() {
         <View style={{ flex: 1 }} />
         <View style={styles.live}>
           <View style={styles.liveDot} />
-          <Text style={styles.liveText}>リアルタイム</Text>
+          <Text style={styles.liveText}>{t('リアルタイム', 'Live')}</Text>
         </View>
       </View>
 
-      {!settings.shareStudy && filter === 'all' && (
-        <Text style={styles.note}>勉強を記録したときに自動で流すには「公開の設定」で「勉強の記録を公開」をオンにしてください</Text>
-      )}
       {shown.length === 0 && (
-        <Text style={styles.empty}>{filter === 'mine' ? 'まだ投稿していません' : 'まだ投稿がありません。最初の投稿をしてみよう'}</Text>
+        <Text style={styles.empty}>{filter === 'mine' ? t('まだ投稿していません', "You haven't posted yet") : t('まだ投稿がありません。最初の投稿をしてみよう', 'No posts yet. Be the first!')}</Text>
       )}
       {shown.map((p) => (
         <PostItem
@@ -152,15 +156,15 @@ function Forests() {
         onChange={setOrder}
         style={{ marginBottom: 12 }}
         options={[
-          ['recent', '新着'],
-          ['trees', '木の数'],
-          ['minutes', '勉強時間'],
+          ['recent', t('新着', 'New')],
+          ['trees', t('花の数', 'Plants')],
+          ['minutes', t('勉強時間', 'Study time')],
         ]}
       />
       {error && <ErrorBox text={error} onRetry={load} />}
       {!error && !rows && <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />}
       {rows && rows.filter((r) => !blocked.includes(r.user_id)).length === 0 && (
-        <Text style={styles.empty}>まだ公開されている森がありません</Text>
+        <Text style={styles.empty}>{t('まだ公開されている森がありません', 'No shared forests yet')}</Text>
       )}
       {rows
         ?.filter((r) => !blocked.includes(r.user_id))
@@ -176,12 +180,12 @@ function Forests() {
                 {r.nickname}
               </Text>
               <Text style={styles.forestTrees} numberOfLines={1}>
-                {(r.trees ?? []).slice(-12).map((t) => getTreeType(t.type).emoji).join('') || '🌱 まだ育て中'}
+                {(r.trees ?? []).slice(-12).map((t) => getTreeType(t.type).emoji).join('') || t('🌱 まだ育て中', '🌱 Still growing')}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={styles.forestStat}>
-                <Text style={styles.forestNum}>{r.tree_count}</Text> 本
+                <Text style={styles.forestNum}>{r.tree_count}</Text> {t('本', '')}
               </Text>
               <Text style={styles.forestSub}>{formatHoursShort(r.total_minutes)}</Text>
             </View>
@@ -231,47 +235,47 @@ function ShareSettings() {
       {!settings.accountEmail && (
         <Pressable onPress={() => router.push('/account')} style={styles.loginHint}>
           <Ionicons name="person-circle-outline" size={20} color={colors.accent} />
-          <Text style={styles.loginHintText}>ログインしなくても公開できます。ログインすると機種変更しても引きつげます</Text>
+          <Text style={styles.loginHintText}>{t('ログインしなくても公開できます。ログインすると機種変更しても引きつげます', 'You can share without signing in. Sign in to keep it on a new phone.')}</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.faint} />
         </Pressable>
       )}
-      <Card title="ニックネーム">
-        <Text style={styles.hintText}>ほかの人に表示される名前です（12文字まで）。本名は使わないでください。</Text>
+      <Card title={t('ニックネーム', 'Nickname')}>
+        <Text style={styles.hintText}>{t('ほかの人に表示される名前です（12文字まで）。本名は使わないでください。', 'The name others see (up to 12 characters). Please don\'t use your real name.')}</Text>
         <View style={styles.nameRow}>
-          <Field value={name} onChangeText={setName} placeholder="例：もくもく受験生" style={{ flex: 1 }} maxLength={12} />
-          <Button label="保存" size="small" onPress={saveName} disabled={!name.trim() || name.trim() === settings.nickname} />
+          <Field value={name} onChangeText={setName} placeholder={t('例：もくもく受験生', 'e.g. quiet studier')} style={{ flex: 1 }} maxLength={12} />
+          <Button label={t('保存', 'Save')} size="small" onPress={saveName} disabled={!name.trim() || name.trim() === settings.nickname} />
         </View>
       </Card>
 
-      <Card title="公開するもの">
+      <Card title={t('公開するもの', 'What to share')}>
         <Row
-          label="自分の森を公開"
-          sub="育てた木・合計の勉強時間"
+          label={t('自分の森を公開', 'Share my forest')}
+          sub={t('育てた花・合計の勉強時間', 'Your plants and total study time')}
           right={<Switch value={settings.shareForest} onValueChange={toggleForest} disabled={busy} />}
         />
         <Row
-          label="勉強の記録を公開"
-          sub="科目・時間・教材がタイムラインに流れます"
+          label={t('勉強の記録を公開', 'Share study records')}
+          sub={t('科目・時間・教材がタイムラインに流れます', 'Subject, time and material appear on the timeline')}
           right={<Switch value={settings.shareStudy} onValueChange={toggleStudy} />}
         />
         <Row
-          label="メモものせる"
-          sub="記録に書いたメモ（140文字まで）"
+          label={t('メモものせる', 'Include memos')}
+          sub={t('記録に書いたメモ（140文字まで）', 'Memos you wrote (up to 140 characters)')}
           right={
             <Switch value={settings.shareMemo} onValueChange={(v) => updateSettings({ shareMemo: v })} disabled={!settings.shareStudy} />
           }
           last
         />
         <Text style={styles.hintText}>
-          公開されるのはニックネームと上の内容だけです。いつでもオフにできます（森はオフにするとすぐに消えます）。
+          {t('公開されるのはニックネームと上の内容だけです。いつでもオフにできます（森はオフにするとすぐに消えます）。', 'Only your nickname and the items above are shared. You can turn them off anytime (your forest disappears right away).')}
         </Text>
       </Card>
 
       {(settings.blockedForests ?? []).length > 0 && (
-        <Card title="表示しない人">
+        <Card title={t('表示しない人', 'Hidden people')}>
           <Row
-            label={`${settings.blockedForests.length}人を表示していません`}
-            sub="タップすると、すべて表示に戻します"
+            label={t(`${settings.blockedForests.length}人を表示していません`, `${settings.blockedForests.length} hidden`)}
+            sub={t('タップすると、すべて表示に戻します', 'Tap to show everyone again')}
             onPress={study.unblockAllForests}
             last
           />

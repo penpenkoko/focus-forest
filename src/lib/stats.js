@@ -1,3 +1,4 @@
+import { t } from './i18n';
 // 勉強記録 (sessions) の集計
 // session = { at: 終了時刻(ms), date: 'YYYY-MM-DD', minutes, subjectId }
 
@@ -19,7 +20,7 @@ export function totalsByDay(sessions) {
   const map = {};
   for (const s of sessions) {
     const t = (map[s.date] ??= { sets: 0, minutes: 0 });
-    t.sets += 1;
+    if (s.kind !== 'partial') t.sets += 1; // 途中で終えた記録は、時間だけ数える
     t.minutes += s.minutes;
   }
   return map;
@@ -55,7 +56,9 @@ export function longestStreak(sessions) {
   return best;
 }
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = new Proxy([], { get: (_, k) => (t('ja', 'en') === 'en' ? WEEKDAYS_EN : WEEKDAYS_JA)[k] });
 
 // 直近 n 日分の [{ key, label, minutes, isToday }]
 export function lastNDays(sessions, n) {
@@ -86,7 +89,7 @@ export function minutesBySubject(sessions, subjects, sinceDays) {
       const subject = subjects.find((x) => x.id === id);
       return {
         id,
-        name: subject?.name ?? '削除した科目',
+        name: subject?.name ?? t('削除した科目', 'Deleted subject'),
         color: subject?.color ?? '#A39C8E',
         minutes,
       };
@@ -102,13 +105,13 @@ export function formatHoursShort(min) {
 
 // 数字と単位を分けて返す（数字を大きく、単位を小さく表示するため）
 export function hoursParts(min) {
-  if (min < 60) return { value: `${min}`, unit: '分' };
-  return { value: `${Math.round((min / 60) * 10) / 10}`, unit: '時間' };
+  if (min < 60) return { value: `${min}`, unit: t('分', ' min') };
+  return { value: `${Math.round((min / 60) * 10) / 10}`, unit: t('時間', ' h') };
 }
 
 export function formatMinutes(min) {
-  if (min < 60) return `${min}分`;
+  if (min < 60) return t(`${min}分`, `${min} min`);
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return m ? `${h}時間${m}分` : `${h}時間`;
+  return m ? t(`${h}時間${m}分`, `${h}h ${m}m`) : t(`${h}時間`, `${h}h`);
 }

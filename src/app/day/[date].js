@@ -11,8 +11,9 @@ import { colors, fonts } from '../../lib/theme';
 import { formatMinutes, minutesBySubject } from '../../lib/stats';
 import { dayIllustration } from '../../lib/calendar';
 import { formatClock } from '../../lib/goals';
+import { t } from '../../lib/i18n';
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS = new Proxy([], { get: (_, k) => (t('ja', 'en') === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['日', '月', '火', '水', '木', '金', '土'])[k] });
 
 export default function DayScreen() {
   const { date } = useLocalSearchParams();
@@ -22,16 +23,16 @@ export default function DayScreen() {
   const [manualSubject, setManualSubject] = useState(study.currentSubjectId);
 
   const d = new Date(`${date}T00:00:00`);
-  const title = `${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`;
+  const title = t(`${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`, `${WEEKDAYS[d.getDay()]}, ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getDate()}`);
   const sessions = study.sessions.filter((s) => s.date === date).sort((a, b) => a.at - b.at);
   const minutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
   const ill = dayIllustration(sessions.length, settings.dailyGoal);
   const achieved = sessions.length >= settings.dailyGoal;
 
   const removeSession = (s) => {
-    Alert.alert('この記録を削除しますか？', '', [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: '削除', style: 'destructive', onPress: () => study.removeSession(s.id) },
+    Alert.alert(t('この記録を削除しますか？', 'Delete this record?'), '', [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
+      { text: t('削除', 'Delete'), style: 'destructive', onPress: () => study.removeSession(s.id) },
     ]);
   };
 
@@ -42,36 +43,36 @@ export default function DayScreen() {
       <View style={styles.hero}>
         {ill.emoji ? <Text style={styles.heroEmoji}>{ill.emoji}</Text> : <SeedArt size={84} />}
         <Text style={styles.heroSets}>
-          {sessions.length} <Text style={styles.heroUnit}>セット</Text>
+          {sessions.length} <Text style={styles.heroUnit}>{t('セット', 'sets')}</Text>
         </Text>
         <Text style={styles.heroMinutes}>{formatMinutes(minutes)}</Text>
         <Text style={[styles.heroGoal, { color: achieved ? colors.break : colors.sub }]}>
-          {achieved ? '🎯 目標達成！' : `目標まであと ${settings.dailyGoal - sessions.length} セット`}
+          {achieved ? t('🎯 目標達成！', '🎯 Goal reached!') : t(`目標まであと ${settings.dailyGoal - sessions.length} セット`, `${settings.dailyGoal - sessions.length} sets to goal`)}
         </Text>
       </View>
 
-      <Card title="📚 科目別">
+      <Card title={t('📚 科目別', '📚 By subject')}>
         <SubjectBars items={minutesBySubject(sessions, subjects)} />
       </Card>
 
-      <Card title="🕒 記録">
-        {sessions.length === 0 && <Text style={styles.empty}>この日の記録はありません</Text>}
+      <Card title={t('🕒 記録', '🕒 Records')}>
+        {sessions.length === 0 && <Text style={styles.empty}>{t('この日の記録はありません', 'No records for this day')}</Text>}
         {sessions.map((s) => {
           const subject = subjects.find((x) => x.id === s.subjectId);
           return (
             // タップすると、時間・教材・メモを直せる
             <Pressable key={s.id} style={styles.sessionRow} onPress={() => router.push(`/session/${s.id}`)}>
-              <Text style={styles.sessionTime}>{s.manual ? '手動' : formatClock(new Date(s.at))}</Text>
+              <Text style={styles.sessionTime}>{s.manual ? t('手動', 'Manual') : formatClock(new Date(s.at))}</Text>
               <View style={[styles.swatch, { backgroundColor: subject?.color ?? colors.faint }]} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.sessionSubject}>{subject?.name ?? '削除した科目'}</Text>
+                <Text style={styles.sessionSubject}>{subject?.name ?? t('削除した科目', 'Deleted subject')}</Text>
                 {s.memo ? (
                   <Text style={styles.sessionMemo} numberOfLines={1}>
                     {s.memo}
                   </Text>
                 ) : null}
               </View>
-              <Text style={styles.sessionMin}>{s.minutes}分</Text>
+              <Text style={styles.sessionMin}>{t(`${s.minutes}分`, `${s.minutes} min`)}</Text>
               <Pressable onPress={() => removeSession(s)} hitSlop={8}>
                 <Ionicons name="trash-outline" size={18} color={colors.faint} />
               </Pressable>
@@ -80,18 +81,18 @@ export default function DayScreen() {
         })}
       </Card>
 
-      <Card title="➕ 記録を手で追加">
-        <Text style={styles.hint}>タイマー以外の勉強を追加できます</Text>
+      <Card title={t('➕ 記録を手で追加', '➕ Add a record')}>
+        <Text style={styles.hint}>{t('タイマー以外の勉強を追加できます', 'Add study you did without the timer')}</Text>
         <View style={styles.chips}>
           {subjects.map((s) => (
             <Chip key={s.id} label={s.name} color={s.color} selected={manualSubject === s.id} onPress={() => setManualSubject(s.id)} />
           ))}
         </View>
         <View style={styles.manualRow}>
-          <Stepper value={manualMinutes} min={5} max={240} step={5} unit="分" onChange={setManualMinutes} />
+          <Stepper value={manualMinutes} min={5} max={240} step={5} unit={t('分', 'min')} onChange={setManualMinutes} />
           <View style={{ flex: 1 }}>
             <Button
-              label="追加"
+              label={t('追加', 'Add')}
               icon="add"
               size="small"
               color={colors.break}
@@ -101,11 +102,11 @@ export default function DayScreen() {
         </View>
       </Card>
 
-      <Card title="📝 メモ・ふりかえり">
+      <Card title={t('📝 メモ・ふりかえり', '📝 Notes & reflection')}>
         <Field
           value={notes[date] ?? ''}
           onChangeText={(t) => study.setNote(date, t)}
-          placeholder="今日できたこと、明日やること など"
+          placeholder={t('今日できたこと、明日やること など', 'What you did today, what to do tomorrow…')}
           multiline
         />
       </Card>

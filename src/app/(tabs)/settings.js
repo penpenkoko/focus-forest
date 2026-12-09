@@ -5,20 +5,28 @@ import { router } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, PremiumTag, Row, ScreenHeader, Stepper } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
-import { colors } from '../../lib/theme';
+import { colors, SUBJECT_COLORS } from '../../lib/theme';
+import SoundSheet from '../../components/SoundSheet';
+import EndSoundPicker from '../../components/EndSoundPicker';
+import { getFocusSound } from '../../lib/sounds';
 import { FREE_SUBJECT_LIMIT, TIME_PRESETS } from '../../lib/config';
 import { TREE_TYPES } from '../../lib/treeStages';
+import { isUnlocked } from '../../lib/collection';
+import AvatarEditor from '../../components/AvatarEditor';
+import { LanguageSetting } from '../../components/LanguagePicker';
 import { IS_TEST_PURCHASE, restorePurchases } from '../../lib/purchases';
+import { t } from '../../lib/i18n';
 
 export default function SettingsScreen() {
   const study = useStudy();
   const { settings, premium, updateSettings } = study;
   const goPremium = () => router.push('/premium');
+  const [soundOpen, setSoundOpen] = useState(false);
 
   const timerBusy = study.timer.status === 'running' || study.timer.status === 'paused';
   const setTime = (patch) => {
     if (timerBusy) {
-      Alert.alert('タイマーの途中です', 'リセットしてから時間を変えてください');
+      Alert.alert(t('タイマーの途中です', 'The timer is running'), t('リセットしてから時間を変えてください', 'Reset the timer before changing times'));
       return;
     }
     updateSettings(patch);
@@ -28,30 +36,34 @@ export default function SettingsScreen() {
     try {
       const ok = await restorePurchases();
       if (ok) study.setPremium(true);
-      Alert.alert(ok ? '購入を復元しました' : '復元できる購入はありませんでした');
+      Alert.alert(ok ? t('購入を復元しました', 'Purchase restored') : t('復元できる購入はありませんでした', 'No purchase to restore'));
     } catch (e) {
-      Alert.alert('復元できませんでした', e.message);
+      Alert.alert(t('復元できませんでした', 'Restore failed'), e.message);
     }
   };
 
   const confirmReset = () => {
-    Alert.alert('すべての記録を消しますか？', '勉強記録・森・設定がすべて消えます。元に戻せません。', [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: '消す', style: 'destructive', onPress: study.resetAll },
+    Alert.alert(t('すべての記録を消しますか？', 'Delete all records?'), t('勉強記録・森・設定がすべて消えます。元に戻せません。', 'All study records, your forest and settings will be deleted. This cannot be undone.'), [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
+      { text: t('消す', 'Delete'), style: 'destructive', onPress: study.resetAll },
     ]);
   };
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
-      <ScreenHeader title="設定" subtitle="目標・タイマー・科目などを変えられます" />
+      <ScreenHeader title={t('設定', 'Settings')} subtitle={t('目標・タイマー・科目などを変えられます', 'Change goals, timer, subjects and more')} />
+
+      <Card title={t('🌐 言語', '🌐 Language')}>
+        <LanguageSetting />
+      </Card>
       <Pressable onPress={() => router.push('/account')} style={({ pressed }) => [styles.account, pressed && { opacity: 0.7 }]}>
         <View style={[styles.accountIcon, settings.accountEmail && { backgroundColor: colors.accent }]}>
           <Ionicons name={settings.accountEmail ? 'person' : 'person-outline'} size={22} color="#fff" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.accountTitle}>{settings.accountEmail ? 'ログイン中' : 'ゲストで利用中'}</Text>
+          <Text style={styles.accountTitle}>{settings.accountEmail ? t('ログイン中', 'Signed in') : t('ゲストで利用中', 'Using as a guest')}</Text>
           <Text style={styles.accountSub} numberOfLines={1}>
-            {settings.accountEmail || 'ログインすると記録をバックアップできます'}
+            {settings.accountEmail || t('ログインすると記録をバックアップできます', 'Sign in to back up your records')}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
@@ -60,34 +72,34 @@ export default function SettingsScreen() {
         <Pressable onPress={goPremium} style={styles.premiumBanner}>
           <Text style={styles.premiumEmoji}>🌸</Text>
           <View style={{ flex: 1 }}>
-            <Text style={styles.premiumTitle}>プレミアムにアップグレード</Text>
+            <Text style={styles.premiumTitle}>{t('プレミアムにアップグレード', 'Upgrade to Premium')}</Text>
             <Text style={styles.premiumSub} numberOfLines={1}>
-              木の種類・時間設定・科目追加など
+              {t('ウィジェット・すべての種・時間設定・科目追加など', 'Widgets, all seeds, custom timer, more subjects')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#fff" />
         </Pressable>
       )}
 
-      <Card title="🎯 目標">
-        <Row label="1日の目標" right={<Stepper value={settings.dailyGoal} min={1} max={16} unit="セット" onChange={(v) => updateSettings({ dailyGoal: v })} />} />
-        <Row label="1週間の目標" right={<Stepper value={settings.weeklyGoal} min={1} max={100} unit="セット" onChange={(v) => updateSettings({ weeklyGoal: v })} />} />
+      <Card title={t('🎯 目標', '🎯 Goals')}>
+        <Row label={t('1日の目標', 'Daily goal')} right={<Stepper value={settings.dailyGoal} min={1} max={16} unit={t('セット', 'sets')} onChange={(v) => updateSettings({ dailyGoal: v })} />} />
+        <Row label={t('1週間の目標', 'Weekly goal')} right={<Stepper value={settings.weeklyGoal} min={1} max={100} unit={t('セット', 'sets')} onChange={(v) => updateSettings({ weeklyGoal: v })} />} />
         <Row
-          label="試験日・目標日"
-          sub={study.exam ? `${study.exam.name}（${study.exam.date}）` : '未設定'}
+          label={t('試験日・目標日', 'Exam / goal date')}
+          sub={study.exam ? `${study.exam.name}（${study.exam.date}）` : t('未設定', 'Not set')}
           onPress={() => router.push('/exam')}
           right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
           last
         />
       </Card>
 
-      <Card title="⏱️ タイマー">
-        <Text style={styles.label}>時間のセット</Text>
+      <Card title={t('⏱️ タイマー', '⏱️ Timer')}>
+        <Text style={styles.label}>{t('時間のセット', 'Presets')}</Text>
         <View style={styles.chips}>
           {TIME_PRESETS.map((p) => (
             <Chip
               key={p.label}
-              label={`${p.label} ${p.workMinutes}分 / ${p.breakMinutes}分`}
+              label={t(`${p.label} ${p.workMinutes}分 / ${p.breakMinutes}分`, `${p.label} ${p.workMinutes} / ${p.breakMinutes} min`)}
               color={colors.work}
               selected={settings.workMinutes === p.workMinutes && settings.breakMinutes === p.breakMinutes}
               onPress={() => setTime({ workMinutes: p.workMinutes, breakMinutes: p.breakMinutes })}
@@ -95,30 +107,43 @@ export default function SettingsScreen() {
           ))}
         </View>
         <View style={styles.premiumHeader}>
-          <Text style={styles.label}>自由に設定</Text>
+          <Text style={styles.label}>{t('自由に設定', 'Custom')}</Text>
           {!premium && <PremiumTag />}
         </View>
-        <Row label="集中" right={<Stepper value={settings.workMinutes} min={5} max={120} step={5} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ workMinutes: v })} />} />
-        <Row label="休憩" right={<Stepper value={settings.breakMinutes} min={1} max={30} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ breakMinutes: v })} />} />
-        <Row label="長い休憩" right={<Stepper value={settings.longBreakMinutes} min={5} max={60} step={5} unit="分" locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ longBreakMinutes: v })} />} />
-        <Row label="長い休憩の間隔" right={<Stepper value={settings.setsBeforeLongBreak} min={2} max={8} unit="回ごと" locked={!premium} onLockedPress={goPremium} onChange={(v) => updateSettings({ setsBeforeLongBreak: v })} />} />
+        <Row label={t('集中', 'Focus')} right={<Stepper value={settings.workMinutes} min={5} max={120} step={5} unit={t('分', 'min')} locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ workMinutes: v })} />} />
+        <Row label={t('休憩', 'Break')} right={<Stepper value={settings.breakMinutes} min={1} max={30} unit={t('分', 'min')} locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ breakMinutes: v })} />} />
+        <Row label={t('長い休憩', 'Long break')} right={<Stepper value={settings.longBreakMinutes} min={5} max={60} step={5} unit={t('分', 'min')} locked={!premium} onLockedPress={goPremium} onChange={(v) => setTime({ longBreakMinutes: v })} />} />
+        <Row label={t('長い休憩の間隔', 'Long break every')} right={<Stepper value={settings.setsBeforeLongBreak} min={2} max={8} unit={t('回ごと', 'sets')} locked={!premium} onLockedPress={goPremium} onChange={(v) => updateSettings({ setsBeforeLongBreak: v })} />} />
         <Row
-          label="休憩後に自動でスタート"
-          sub="すぐ次のセットを始めます"
+          label={t('休憩後に自動でスタート', 'Auto-start after breaks')}
+          sub={t('すぐ次のセットを始めます', 'Starts the next set right away')}
           right={<Switch value={settings.autoStartNext} onValueChange={(v) => updateSettings({ autoStartNext: v })} />}
+        />
+        <Row
+          label={t('集中サウンド', 'Focus sounds')}
+          sub={getFocusSound(settings.focusSound).name}
+          onPress={() => setSoundOpen(true)}
+          right={<Ionicons name="musical-notes-outline" size={18} color={colors.faint} />}
           last
         />
       </Card>
 
+      <Card title={t('🔔 タイマーの音', '🔔 Timer sound')}>
+        <EndSoundPicker />
+      </Card>
+      <SoundSheet visible={soundOpen} onClose={() => setSoundOpen(false)} />
+
       <SubjectsCard />
 
+      <AvatarEditor />
+
       <Card
-        title="🌳 育てる木"
+        title={t('🌷 育てる花と木', '🌷 Flowers & trees to grow')}
         right={!premium && <PremiumTag />}
       >
         <View style={styles.trees}>
           {TREE_TYPES.map((t) => {
-            const locked = t.premium && !premium;
+            const locked = !isUnlocked(t.id, study.forest.length, premium);
             const selected = study.tree.type === t.id;
             return (
               <Pressable
@@ -133,31 +158,36 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        <Text style={styles.hint}>いま育てている木の種類が変わります（成長はそのまま）</Text>
+        <Text style={styles.hint}>{t('いま育てている種類が変わります（成長はそのまま）', 'Changes what you are growing now (growth is kept)')}</Text>
       </Card>
 
-      <Card title="🔔 通知と動作">
-        <Row label="タイマー終了を通知" sub="閉じていてもお知らせします" right={<Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} />} />
-        <Row label="振動" right={<Switch value={settings.haptics} onValueChange={(v) => updateSettings({ haptics: v })} />} />
-        <Row label="タイマー中は画面を消さない" right={<Switch value={settings.keepAwake} onValueChange={(v) => updateSettings({ keepAwake: v })} />} last />
+      <Card title={t('🔔 通知と動作', '🔔 Notifications')}>
+        <Row label={t('タイマー終了を通知', 'Notify when timer ends')} sub={t('閉じていてもお知らせします', 'Even when the app is closed')} right={<Switch value={settings.notifications} onValueChange={(v) => updateSettings({ notifications: v })} />} />
+        <Row label={t('振動', 'Vibration')} right={<Switch value={settings.haptics} onValueChange={(v) => updateSettings({ haptics: v })} />} />
+        <Row label={t('タイマー中は画面を消さない', 'Keep screen on during timer')} right={<Switch value={settings.keepAwake} onValueChange={(v) => updateSettings({ keepAwake: v })} />} last />
       </Card>
 
-      <Card title="毎日のリマインダー">
+      <Card title={t('毎日のリマインダー', 'Daily reminder')}>
         <Row
-          label="勉強の時間をお知らせ"
-          sub="毎日決まった時刻に通知します"
+          label={t('勉強の時間をお知らせ', 'Remind me to study')}
+          sub={t('毎日決まった時刻に通知します', 'Notifies you at the same time every day')}
           right={<Switch value={settings.reminder} onValueChange={(v) => updateSettings({ reminder: v })} />}
           last={!settings.reminder}
         />
         {settings.reminder && (
           <>
             <Row
-              label="時"
-              right={<Stepper value={settings.reminderHour} min={0} max={23} unit="時" onChange={(v) => updateSettings({ reminderHour: v })} />}
+              label={t('時', 'h')}
+              right={<Stepper value={settings.reminderHour} min={0} max={23} unit={t('時', 'h')} onChange={(v) => updateSettings({ reminderHour: v })} />}
             />
             <Row
-              label="分"
-              right={<Stepper value={settings.reminderMinute} min={0} max={45} step={15} unit="分" onChange={(v) => updateSettings({ reminderMinute: v })} />}
+              label={t('分', 'min')}
+              right={<Stepper value={settings.reminderMinute} min={0} max={45} step={15} unit={t('分', 'min')} onChange={(v) => updateSettings({ reminderMinute: v })} />}
+            />
+            <Row
+              label={t('勉強した日は通知しない', 'Skip days I already studied')}
+              sub={t('その日にもう記録があれば、お知らせしません', 'No reminder if you already have a record that day')}
+              right={<Switch value={settings.reminderSkipStudied !== false} onValueChange={(v) => updateSettings({ reminderSkipStudied: v })} />}
               last
             />
           </>
@@ -166,26 +196,32 @@ export default function SettingsScreen() {
 
       <BackupCard />
 
-      <Card title="⭐ プレミアム">
+      <Card title={t('⭐ プレミアム', '⭐ Premium')}>
         <Row
-          label={premium ? 'プレミアム利用中 🎉' : 'プレミアムについて'}
+          label={premium ? t('プレミアム利用中 🎉', 'Premium active 🎉') : t('プレミアムについて', 'About Premium')}
           onPress={goPremium}
           right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
         />
-        <Row label="購入を復元" onPress={restore} right={<Ionicons name="refresh" size={18} color={colors.faint} />} last={!IS_TEST_PURCHASE} />
+        <Row label={t('購入を復元', 'Restore purchase')} onPress={restore} right={<Ionicons name="refresh" size={18} color={colors.faint} />} last={!IS_TEST_PURCHASE} />
         {IS_TEST_PURCHASE && premium && (
           <Row label="[開発用] プレミアムを解除" onPress={() => study.setPremium(false)} last />
         )}
       </Card>
 
-      <Card title="🗂️ その他">
+      <Card title={t('🗂️ その他', '🗂️ Other')}>
         <Row
-          label="教材の管理"
-          sub="参考書・問題集の登録と進み具合"
+          label={t('教材の管理', 'Manage materials')}
+          sub={t('参考書・問題集の登録と進み具合', 'Textbooks, workbooks and progress')}
           onPress={() => router.push('/materials')}
           right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
         />
-        <Row label="すべての記録を消す" onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
+        <Row
+          label={t('すべての記録', 'All records')}
+          sub={t('科目でしぼりこみ・メモの検索', 'Filter by subject, search memos')}
+          onPress={() => router.push('/records')}
+          right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
+        />
+        <Row label={t('すべての記録を消す', 'Delete all records')} onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
       </Card>
     </KeyboardAwareScroll>
   );
@@ -193,7 +229,7 @@ export default function SettingsScreen() {
 
 // データのバックアップ（機種変更のときなどに使う）
 function BackupCard() {
-  const { exportData, importData } = useStudy();
+  const { exportData, importData, exportCsv } = useStudy();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
 
@@ -201,23 +237,31 @@ function BackupCard() {
     try {
       await Share.share({ message: exportData() });
     } catch {
-      Alert.alert('書き出せませんでした');
+      Alert.alert(t('書き出せませんでした', 'Export failed'));
+    }
+  };
+
+  const shareCsv = async () => {
+    try {
+      await Share.share({ message: exportCsv() });
+    } catch {
+      Alert.alert(t('書き出せませんでした', 'Export failed'));
     }
   };
 
   const load = () => {
-    Alert.alert('データを読み込みますか？', 'いまの記録は、読み込んだデータで置きかわります', [
-      { text: 'キャンセル', style: 'cancel' },
+    Alert.alert(t('データを読み込みますか？', 'Import data?'), t('いまの記録は、読み込んだデータで置きかわります', 'Your current records will be replaced'), [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
-        text: '読み込む',
+        text: t('読み込む', 'Import'),
         style: 'destructive',
         onPress: () => {
           if (importData(text.trim())) {
             setText('');
             setOpen(false);
-            Alert.alert('読み込みました');
+            Alert.alert(t('読み込みました', 'Imported'));
           } else {
-            Alert.alert('読み込めませんでした', '書き出したデータをすべてそのまま貼り付けてください');
+            Alert.alert(t('読み込めませんでした', 'Import failed'), t('書き出したデータをすべてそのまま貼り付けてください', 'Paste the exported data exactly as it is'));
           }
         },
       },
@@ -225,24 +269,30 @@ function BackupCard() {
   };
 
   return (
-    <Card title="バックアップ">
+    <Card title={t('バックアップ', 'Backup')}>
       <Row
-        label="データを書き出す"
-        sub="メモやメールに保存できます"
+        label={t('データを書き出す', 'Export data')}
+        sub={t('メモやメールに保存できます', 'Save it in Notes or email')}
         onPress={share}
         right={<Ionicons name="share-outline" size={18} color={colors.faint} />}
       />
       <Row
-        label="データを読み込む"
-        sub="書き出したデータを貼り付けて戻します"
+        label={t('記録をCSVで書き出す', 'Export records as CSV')}
+        sub={t('Excel・Numbers・スプレッドシートで開けます', 'Open in Excel, Numbers or Sheets')}
+        onPress={shareCsv}
+        right={<Ionicons name="grid-outline" size={18} color={colors.faint} />}
+      />
+      <Row
+        label={t('データを読み込む', 'Import data')}
+        sub={t('書き出したデータを貼り付けて戻します', 'Paste exported data to restore')}
         onPress={() => setOpen((o) => !o)}
         right={<Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />}
         last={!open}
       />
       {open && (
         <View style={{ gap: 10, marginTop: 10 }}>
-          <Field value={text} onChangeText={setText} placeholder="ここに貼り付け" multiline />
-          <Button label="読み込む" size="small" onPress={load} disabled={!text.trim()} />
+          <Field value={text} onChangeText={setText} placeholder={t('ここに貼り付け', 'Paste here')} multiline />
+          <Button label={t('読み込む', 'Import')} size="small" onPress={load} disabled={!text.trim()} />
         </View>
       )}
     </Card>
@@ -250,8 +300,20 @@ function BackupCard() {
 }
 
 function SubjectsCard() {
-  const { subjects, premium, addSubject, removeSubject } = useStudy();
+  const { subjects, premium, addSubject, removeSubject, updateSubject, moveSubject } = useStudy();
   const [name, setName] = useState('');
+  // 名前・色を変えている科目
+  const [editing, setEditing] = useState(null);
+  const [editName, setEditName] = useState('');
+  const startEdit = (s) => {
+    if (editing === s.id) return setEditing(null);
+    setEditing(s.id);
+    setEditName(s.name);
+  };
+  const saveName = (s) => {
+    const n = editName.trim();
+    if (n && n !== s.name) updateSubject(s.id, { name: n.slice(0, 20) });
+  };
   const atLimit = !premium && subjects.length >= FREE_SUBJECT_LIMIT;
 
   const add = () => {
@@ -263,32 +325,70 @@ function SubjectsCard() {
   };
 
   const remove = (s) => {
-    if (subjects.length <= 1) return Alert.alert('科目は1つ以上必要です');
-    Alert.alert(`「${s.name}」を削除しますか？`, 'これまでの記録は残ります', [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: '削除', style: 'destructive', onPress: () => removeSubject(s.id) },
+    if (subjects.length <= 1) return Alert.alert(t('科目は1つ以上必要です', 'You need at least one subject'));
+    Alert.alert(t(`「${s.name}」を削除しますか？`, `Delete "${s.name}"?`), t('これまでの記録は残ります', 'Your past records will be kept'), [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
+      { text: t('削除', 'Delete'), style: 'destructive', onPress: () => removeSubject(s.id) },
     ]);
   };
 
   return (
-    <Card title="📚 科目" right={!premium && <Text style={styles.limit}>無料は{FREE_SUBJECT_LIMIT}つまで</Text>}>
-      {subjects.map((s) => (
-        <View key={s.id} style={styles.subjectRow}>
-          <View style={[styles.swatch, { backgroundColor: s.color }]} />
-          <Text style={styles.subjectName} numberOfLines={1}>
-            {s.name}
-          </Text>
-          <Pressable onPress={() => remove(s)} hitSlop={8}>
-            <Ionicons name="close-circle" size={22} color={colors.faint} />
-          </Pressable>
+    <Card title={t('📚 科目', '📚 Subjects')} right={!premium && <Text style={styles.limit}>{t(`無料は${FREE_SUBJECT_LIMIT}つまで`, `Free: up to ${FREE_SUBJECT_LIMIT}`)}</Text>}>
+      {subjects.map((s, i) => (
+        <View key={s.id}>
+          <View style={styles.subjectRow}>
+            <View style={[styles.swatch, { backgroundColor: s.color }]} />
+            <Pressable onPress={() => startEdit(s)} style={{ flex: 1 }} hitSlop={4}>
+              <Text style={styles.subjectName} numberOfLines={1}>
+                {s.name}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => moveSubject(s.id, -1)} hitSlop={6} disabled={i === 0} style={i === 0 && { opacity: 0.25 }}>
+              <Ionicons name="chevron-up" size={20} color={colors.sub} />
+            </Pressable>
+            <Pressable onPress={() => moveSubject(s.id, 1)} hitSlop={6} disabled={i === subjects.length - 1} style={i === subjects.length - 1 && { opacity: 0.25 }}>
+              <Ionicons name="chevron-down" size={20} color={colors.sub} />
+            </Pressable>
+            <Pressable onPress={() => startEdit(s)} hitSlop={6}>
+              <Ionicons name={editing === s.id ? 'checkmark-circle' : 'create-outline'} size={21} color={editing === s.id ? colors.accent : colors.sub} />
+            </Pressable>
+            <Pressable onPress={() => remove(s)} hitSlop={8}>
+              <Ionicons name="close-circle" size={22} color={colors.faint} />
+            </Pressable>
+          </View>
+          {editing === s.id && (
+            <View style={styles.editBox}>
+              <Field
+                value={editName}
+                onChangeText={setEditName}
+                onBlur={() => saveName(s)}
+                onSubmitEditing={() => {
+                  saveName(s);
+                  setEditing(null);
+                }}
+                placeholder={t('科目の名前', 'Subject name')}
+                returnKeyType="done"
+              />
+              <View style={styles.colorRow}>
+                {SUBJECT_COLORS.map((c) => (
+                  <Pressable key={c} onPress={() => updateSubject(s.id, { color: c })} hitSlop={4}>
+                    <View style={[styles.colorDot, { backgroundColor: c }, s.color === c && styles.colorDotOn]}>
+                      {s.color === c && <Ionicons name="checkmark" size={14} color="#fff" />}
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
         </View>
       ))}
+      <Text style={styles.hint}>{t('名前をタップすると、名前と色を変えられます', 'Tap a name to change its name and color')}</Text>
       <View style={styles.addRow}>
         <Field
           value={name}
           onChangeText={setName}
           onSubmitEditing={add}
-          placeholder={atLimit ? 'プレミアムで追加できます' : '科目を追加（例：理科）'}
+          placeholder={atLimit ? t('プレミアムで追加できます', 'Add more with Premium') : t('科目を追加（例：理科）', 'Add a subject (e.g. Science)')}
           style={styles.input}
           returnKeyType="done"
         />
@@ -425,9 +525,33 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   subjectName: {
-    flex: 1,
     fontSize: 16,
     color: colors.text,
+  },
+  editBox: {
+    gap: 10,
+    paddingLeft: 24,
+    paddingBottom: 10,
+  },
+  colorRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  colorDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorDotOn: {
+    borderWidth: 2,
+    borderColor: '#fff',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
   },
   addRow: {
     flexDirection: 'row',

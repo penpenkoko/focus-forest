@@ -33,7 +33,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { fb, FIREBASE_READY } from './firebase';
+import { fb, FIREBASE_READY, STORAGE_READY } from './firebase';
+
+// 写真つきの投稿ができるか（写真の保存先を用意するまではオフ）
+export const PHOTO_READY = STORAGE_READY;
 
 export const COMMUNITY_READY = FIREBASE_READY;
 
@@ -107,7 +110,17 @@ export function authErrorText(e) {
     'auth/operation-not-allowed': 'サーバーでこのログイン方法がオフになっています',
     'auth/admin-restricted-operation': 'サーバーで「匿名ログイン」がオフになっています',
   };
-  return map[code] ?? e?.message ?? 'うまくいきませんでした';
+  const more = {
+    'permission-denied': 'サーバーに断られました（ニックネームは12文字まで・文は300文字までです）',
+    unavailable: 'サーバーにつながりませんでした。電波のよいところでもう一度ためしてください',
+    'storage/unauthorized': '写真を保存できませんでした',
+    'storage/unknown': '写真を保存できませんでした（写真の保存先がまだ準備中です）',
+    'storage/retry-limit-exceeded': '写真を保存できませんでした。もう一度ためしてください',
+  };
+  if (map[code] ?? more[code]) return map[code] ?? more[code];
+  // 知らないエラーは、原因がわかるようにコードもつけて出す
+  const detail = e?.message ?? 'うまくいきませんでした';
+  return code && !detail.includes(code) ? `${detail}（${code}）` : detail;
 }
 
 // 新しく登録する（いまのゲストをそのまま本登録にする）
@@ -231,7 +244,7 @@ export function buildPublicForest(data, nickname) {
   const totalMinutes = data.sessions.reduce((sum, s) => sum + s.minutes, 0);
   return {
     nickname: nickname.trim(),
-    trees: data.forest.map((t) => ({ id: t.id, type: t.type, ...(t.pos && { pos: t.pos }) })),
+    trees: data.forest.map((t) => ({ id: t.id, type: t.type, ...(t.color && { color: t.color }), ...(t.pos && { pos: t.pos }) })),
     treeCount: data.forest.length,
     totalMinutes,
     current: { type: data.tree.type, water: data.tree.water },
@@ -317,7 +330,7 @@ export async function createPost({ text, imageUri, session, subjects = [], mater
   const postRef = doc(collection(fb().db, 'posts'));
   const subject = session && subjects.find((s) => s.id === session.subjectId);
   const material = session && materials.find((m) => m.id === session.materialId);
-  const imageUrl = imageUri ? await uploadImage(user.uid, postRef.id, imageUri) : null;
+  const imageUrl = imageUri && STORAGE_READY ? await uploadImage(user.uid, postRef.id, imageUri) : null;
   await setDoc(postRef, {
     uid: user.uid,
     kind: 'text',

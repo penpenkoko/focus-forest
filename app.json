@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "勉強の木",
+    "name": "Focus Forest",
     "slug": "study-app",
     "scheme": "studyapp",
     "version": "1.0.0",
@@ -21,7 +21,19 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,8 +47,8 @@
           "widgets": [
             {
               "name": "StudyWidget",
-              "displayName": "勉強の木",
-              "description": "今日の目標・タイマー・育てている木をひと目で確認",
+              "displayName": "Focus Forest",
+              "description": "タイマー・今日の目標・今週の勉強をひと目で（プレミアム）",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -45,6 +57,21 @@
                   "accessoryRectangular"
                 ],
                 "initialLayout": "./src/widgets/StudyWidget.js"
+              },
+              "android": null
+            },
+            {
+              "name": "ForestWidget",
+              "displayName": "わたしの森",
+              "description": "森の本数・レベル・最近植えた花・育てている花をひと目で（プレミアム）",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./src/widgets/ForestWidget.js"
               },
               "android": null
             }
@@ -67,7 +94,52 @@
           "photosPermission": "投稿にノートや問題集の写真をのせるために、写真を使います",
           "cameraPermission": "投稿にのせるノートや問題集の写真を撮るために、カメラを使います"
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "写真を投稿にのせるために使います（Used to attach photos to your posts）",
+          "savePhotosPermission": "森の写真を写真アプリに保存するために使います（Used to save your forest photos）",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "com.minmin1192.studyapp.ExpoWidgetsTarget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.minmin1192.studyapp"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "9d55981d-de85-4ea9-a0a1-2ba9b25eadc4"
+      }
+    },
+    "owner": "minmin1192"
   }
 }

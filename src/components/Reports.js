@@ -7,6 +7,7 @@ import { Card } from './ui';
 import { colors, fonts } from '../lib/theme';
 import { dayKey, formatMinutes, hoursParts } from '../lib/stats';
 import { formatClock, startOfWeek } from '../lib/goals';
+import { t } from '../lib/i18n';
 
 function addDays(date, n) {
   const d = new Date(date);
@@ -46,20 +47,20 @@ export function WeekReportCard() {
   const diff = thisWeek - lastSameDays;
 
   let diffText;
-  if (lastSameDays === 0 && thisWeek === 0) diffText = 'まだ記録がありません';
-  else if (lastSameDays === 0) diffText = '先週の同じ曜日までは記録なし';
-  else if (diff >= 0) diffText = `先週の同じ曜日までより ${formatMinutes(diff)} 多い`;
-  else diffText = `先週の同じ曜日までより ${formatMinutes(-diff)} 少ない`;
+  if (lastSameDays === 0 && thisWeek === 0) diffText = t('まだ記録がありません', 'No records yet');
+  else if (lastSameDays === 0) diffText = t('先週の同じ曜日までは記録なし', 'No records for the same days last week');
+  else if (diff >= 0) diffText = t(`先週の同じ曜日までより ${formatMinutes(diff)} 多い`, `${formatMinutes(diff)} more than this time last week`);
+  else diffText = t(`先週の同じ曜日までより ${formatMinutes(-diff)} 少ない`, `${formatMinutes(-diff)} less than this time last week`);
 
   return (
-    <Card title="週の振り返り">
+    <Card title={t('週の振り返り', 'Weekly review')}>
       <View style={styles.reportRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.caption}>今週</Text>
+          <Text style={styles.caption}>{t('今週', 'This week')}</Text>
           <BigValue minutes={thisWeek} />
         </View>
         <View style={styles.reportSide}>
-          <Text style={styles.caption}>1日平均</Text>
+          <Text style={styles.caption}>{t('1日平均', 'Daily average')}</Text>
           <Text style={styles.sideValue}>{formatMinutes(Math.round(thisWeek / daysSoFar))}</Text>
         </View>
       </View>
@@ -73,11 +74,11 @@ export function WeekReportCard() {
       </View>
       <View style={styles.miniRow}>
         <View style={styles.mini}>
-          <Text style={styles.caption}>先週の合計</Text>
+          <Text style={styles.caption}>{t('先週の合計', 'Last week')}</Text>
           <Text style={styles.sideValue}>{formatMinutes(lastWeek)}</Text>
         </View>
         <View style={styles.mini}>
-          <Text style={styles.caption}>今月の合計</Text>
+          <Text style={styles.caption}>{t('今月の合計', 'This month')}</Text>
           <Text style={styles.sideValue}>{formatMinutes(thisMonth)}</Text>
         </View>
       </View>
@@ -88,7 +89,7 @@ export function WeekReportCard() {
 // 科目の割合のドーナツグラフ。items = [{ id, name, color, minutes }]
 export function SubjectDonut({ items }) {
   const total = items.reduce((sum, x) => sum + x.minutes, 0);
-  if (!total) return <Text style={styles.empty}>勉強すると、科目の割合がここに出ます</Text>;
+  if (!total) return <Text style={styles.empty}>{t('勉強すると、科目の割合がここに出ます', 'Study to see your subject breakdown here')}</Text>;
   const size = 132;
   const stroke = 18;
   const r = (size - stroke) / 2;
@@ -143,8 +144,17 @@ export function RecentSessionsCard({ limit = 8 }) {
   const { sessions, subjects, materials } = useStudy();
   const recent = [...sessions].sort((a, b) => b.at - a.at).slice(0, limit);
   return (
-    <Card title="最近の記録">
-      {recent.length === 0 && <Text style={styles.empty}>タイマーで勉強すると、ここに記録が並びます</Text>}
+    <Card
+      title={t('最近の記録', 'Recent records')}
+      right={
+        sessions.length > 0 && (
+          <Pressable onPress={() => router.push('/records')} hitSlop={8}>
+            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '700' }}>{t('すべて・検索 ›', 'All & search ›')}</Text>
+          </Pressable>
+        )
+      }
+    >
+      {recent.length === 0 && <Text style={styles.empty}>{t('タイマーで勉強すると、ここに記録が並びます', 'Your timer sessions will be listed here')}</Text>}
       {recent.map((s, i) => {
         const subject = subjects.find((x) => x.id === s.subjectId);
         const material = materials.find((m) => m.id === s.materialId);
@@ -159,12 +169,12 @@ export function RecentSessionsCard({ limit = 8 }) {
               <Text style={styles.sessionDay}>
                 {d.getMonth() + 1}/{d.getDate()}
               </Text>
-              <Text style={styles.sessionTime}>{s.manual ? '手動' : formatClock(d)}</Text>
+              <Text style={styles.sessionTime}>{s.manual ? t('手動', 'Manual') : formatClock(d)}</Text>
             </View>
             <View style={[styles.bar, { backgroundColor: subject?.color ?? colors.faint }]} />
             <View style={{ flex: 1 }}>
               <Text style={styles.sessionSubject} numberOfLines={1}>
-                {subject?.name ?? '削除した科目'}
+                {subject?.name ?? t('削除した科目', 'Deleted subject')}
                 {material ? <Text style={styles.sessionMaterial}>　{material.name}</Text> : null}
               </Text>
               {s.memo ? (
@@ -173,7 +183,7 @@ export function RecentSessionsCard({ limit = 8 }) {
                 </Text>
               ) : null}
             </View>
-            <Text style={styles.sessionMin}>{s.minutes}分</Text>
+            <Text style={styles.sessionMin}>{t(`${s.minutes}分`, `${s.minutes} min`)}</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.faint} />
           </Pressable>
         );
@@ -188,15 +198,15 @@ export function MaterialsCard() {
   const active = materials.filter((m) => !m.done);
   return (
     <Card
-      title="教材"
+      title={t('教材', 'Materials')}
       right={
         <Pressable onPress={() => router.push('/materials')} hitSlop={8}>
-          <Text style={styles.link}>{materials.length ? '管理' : '登録する'}</Text>
+          <Text style={styles.link}>{materials.length ? t('管理', 'Manage') : t('登録する', 'Add')}</Text>
         </Pressable>
       }
     >
       {active.length === 0 && (
-        <Text style={styles.empty}>参考書や問題集を登録すると、教材ごとの時間と進み具合を記録できます</Text>
+        <Text style={styles.empty}>{t('参考書や問題集を登録すると、教材ごとの時間と進み具合を記録できます', 'Add textbooks and workbooks to track time and progress for each.')}</Text>
       )}
       {active.slice(0, 4).map((m) => {
         const subject = subjects.find((s) => s.id === m.subjectId);

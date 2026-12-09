@@ -3,12 +3,13 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import GrowingTreeArt from './GrowingTreeArt';
 import WateringCanArt from './WateringCanArt';
+import { t } from '../lib/i18n';
 
 const DROP_COUNT = 7;
 
 // 木と地面、じょうろで水やりするアニメーションを表示する。
 // 木をタップすると、ゆらゆら揺れてぴょんと弾む
-const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
+const TreeView = forwardRef(function TreeView({ water, type, color, scale = 1 }, ref) {
   const can = useRef(new Animated.Value(0)).current; // 0: 見えない → 1: 定位置
   const tilt = useRef(new Animated.Value(0)).current; // 0: まっすぐ → 1: 傾ける
   const pour = useRef(new Animated.Value(0)).current; // 水滴が流れる進み具合
@@ -111,7 +112,7 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
             ],
           }}
         >
-          <GrowingTreeArt water={water} type={type} width={150 * scale} height={height} />
+          <GrowingTreeArt water={water} type={type} color={color} width={150 * scale} height={height} />
         </Animated.View>
       </Pressable>
 
@@ -127,7 +128,7 @@ const TreeView = forwardRef(function TreeView({ water, type, scale = 1 }, ref) {
           },
         ]}
       >
-        🌱 +1 成長！
+        {t('🌱 +1 成長！', '🌱 +1 growth!')}
       </Animated.Text>
 
       {/* 水滴：少しずつずらして、上から下へくり返し落とす */}

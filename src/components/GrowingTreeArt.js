@@ -1,5 +1,10 @@
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
-import { WATER_TO_COMPLETE } from '../lib/config';
+import { growth20 } from '../lib/treeStages';
+import { getColor, shades } from '../lib/collection';
+import { FlowerBody, FLOWER_COLORS } from './FlowerArt';
+
+// このファイルの絵は「水やり20回で育ちきる」目もりで描く（実際の回数は growth20 で直す）
+const WATER_TO_COMPLETE = 20;
 
 // 水やりの回数 (0〜20) で少しずつ育つ木のイラスト。
 // 座標の原点 (0, 0) が根もと。上がマイナス方向で、育ちきると高さはおよそ 180。
@@ -22,8 +27,8 @@ const PALETTES = {
 // 若い芽の色（どの木も同じ）
 const SPROUT = ['#A8DE7A', '#62A944', '#3D7A2B'];
 
-function Gradients({ id, type }) {
-  const [light, mid, dark] = PALETTES[type] ?? PALETTES.oak;
+function Gradients({ id, type, pal }) {
+  const [light, mid, dark] = pal ?? PALETTES[type] ?? PALETTES.oak;
   return (
     <Defs>
       <RadialGradient id={`${id}-leaf`} cx="40%" cy="25%" r="80%">
@@ -167,7 +172,7 @@ function Sprout({ id, w }) {
 }
 
 // 広葉樹（ふつうの木・さくら・もみじ）：幹が太くなり、茂みが広がる
-function Broadleaf({ id, type, w }) {
+function Broadleaf({ id, type, w, pal }) {
   const g = (w - 6) / (WATER_TO_COMPLETE - 6);
   // 6回目はまだ細い若木。そこから少しずつ太く・大きくなる
   const H = 46 + g * 44;
@@ -175,7 +180,7 @@ function Broadleaf({ id, type, w }) {
   const wb = 4 + g * 14;
   const wt = 2.5 + g * 5;
   const cy = -H - R * 0.45;
-  const [light, mid, dark] = PALETTES[type];
+  const [light, mid, dark] = pal ?? PALETTES[type];
   const leaf = `url(#${id}-leaf)`;
   const bark = `url(#${id}-bark)`;
 
@@ -316,14 +321,14 @@ function Broadleaf({ id, type, w }) {
 }
 
 // もみの木：段が増えて高くなる
-function Pine({ id, w }) {
+function Pine({ id, w, pal }) {
   const g = (w - 6) / (WATER_TO_COMPLETE - 6);
   const trunkH = 10 + g * 18;
   const total = 46 + g * 119;
   const baseW = 18 + g * 38;
   const tiers = 3 + Math.floor(g * 3);
   const step = (total - trunkH) / tiers;
-  const [, , dark] = PALETTES.pine;
+  const [, , dark] = pal ?? PALETTES.pine;
   const tierEls = [];
   for (let k = 0; k < tiers; k++) {
     const yb = -trunkH - k * step;
@@ -349,7 +354,7 @@ function Pine({ id, w }) {
 }
 
 // ヤシの木：幹が伸びて葉が増え、実がなる
-function Palm({ id, w }) {
+function Palm({ id, w, pal }) {
   const g = (w - 6) / (WATER_TO_COMPLETE - 6);
   const Ht = 55 + g * 70;
   const lean = 12 + g * 12;
@@ -364,7 +369,7 @@ function Palm({ id, w }) {
   const fronds = 5 + Math.floor(g * 4);
   const L = 30 + g * 32;
   const leaf = `url(#${id}-leaf)`;
-  const [, , dark] = PALETTES.palm;
+  const [, , dark] = pal ?? PALETTES.palm;
   return (
     <G>
       <Ellipse cx={lean * 0.6} cy="1" rx={L * 0.8} ry="4" fill="#000" opacity="0.12" />
@@ -405,19 +410,24 @@ function Palm({ id, w }) {
 }
 
 // SVG の中に置く用（森のイラストなど）
-export function GrowingTreeGroup({ water, type = 'oak', x = 0, y = 0, scale = 1, id, soil = true }) {
-  const w = Math.max(0, Math.min(WATER_TO_COMPLETE, Math.round(water)));
-  const gid = id ?? `gt-${type}`;
+// type が花（チューリップなど）なら花、前の木の種類なら木を描く
+// color は図鑑の色（collection.js の id）。なければその種類のいちばん最初の色
+export function GrowingTreeGroup({ water, type = 'tulip', color, x = 0, y = 0, scale = 1, id, soil = true }) {
+  const w = growth20(water);
+  const hex = getColor(type, color).hex;
+  const pal = shades(hex);
+  const gid = id ?? `gt-${type}-${hex.slice(1)}`;
   let body;
   if (w === 0) body = <Seed id={gid} />;
   else if (w <= 5) body = <Sprout id={gid} w={w} />;
-  else if (type === 'pine') body = <Pine id={gid} w={w} />;
-  else if (type === 'palm') body = <Palm id={gid} w={w} />;
-  else body = <Broadleaf id={gid} type={PALETTES[type] ? type : 'oak'} w={w} />;
+  else if (FLOWER_COLORS[type]) body = <FlowerBody type={type} w={w} petal={pal} />;
+  else if (type === 'pine') body = <Pine id={gid} w={w} pal={pal} />;
+  else if (type === 'palm') body = <Palm id={gid} w={w} pal={pal} />;
+  else body = <Broadleaf id={gid} type={PALETTES[type] ? type : 'oak'} w={w} pal={pal} />;
 
   return (
     <G transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Gradients id={gid} type={PALETTES[type] ? type : 'oak'} />
+      <Gradients id={gid} type={PALETTES[type] ? type : 'oak'} pal={pal} />
       {soil && <Soil id={gid} w={w} />}
       {body}
     </G>
@@ -426,14 +436,29 @@ export function GrowingTreeGroup({ water, type = 'oak', x = 0, y = 0, scale = 1,
 
 // 単体で表示する用。種と芽は少し近くから見せ、木になってからは同じ距離で見せる
 // （引いて見せると大きさが変わらず「育っていない」ように見えるため）
-export default function GrowingTreeArt({ water, type = 'oak', width, height }) {
-  const w = Math.max(0, Math.min(WATER_TO_COMPLETE, water));
-  const zoom = w === 0 ? 2.2 : w <= 5 ? 1.6 - (w - 1) * 0.1 : 1;
+// fit: 小さなアイコン用。どの段階も枠いっぱいに見えるように近づける
+export default function GrowingTreeArt({ water, type = 'tulip', color, width, height, fit }) {
+  const w = water;
+  const w20 = growth20(water);
+  // 花は木より小さいので、少し近くから見せる
+  const zoom = fit
+    ? fitZoom(w20, !!FLOWER_COLORS[type])
+    : w20 === 0 ? 2.2 : w20 <= 5 ? 1.6 - (w20 - 1) * 0.1 : FLOWER_COLORS[type] ? 1.2 : 1;
   const vw = 200 / zoom;
   const vh = (vw * height) / width;
   return (
     <Svg width={width} height={height} viewBox={`${-vw / 2} ${-vh * 0.93} ${vw} ${vh}`}>
-      <GrowingTreeGroup water={w} type={type} />
+      <GrowingTreeGroup water={w} type={type} color={color} />
     </Svg>
   );
+}
+
+// アイコン用の近さ（20目もりの成長ぐあいごと）
+function fitZoom(w20, flower) {
+  if (w20 === 0) return 3.4;
+  if (w20 <= 1) return 3.2;
+  if (w20 <= 3) return 2.5;
+  if (w20 <= 6) return flower ? 1.9 : 1.7;
+  if (w20 <= 11) return flower ? 1.45 : 1.3;
+  return flower ? 1.2 : 1.05;
 }

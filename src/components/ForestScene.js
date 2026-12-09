@@ -293,7 +293,7 @@ function ForestTree({ tree, editing, onDrop }) {
       ]}
     >
       <Svg width={w} height={h} viewBox={`${-BOX_W / 2} ${-BASE} ${BOX_W} ${BOX_H}`}>
-        <GrowingTreeGroup water={20} type={tree.type} id={`ft-${tree.id}`} soil={false} />
+        <GrowingTreeGroup water={20} type={tree.type} color={tree.color} id={`ft-${tree.id}`} soil={false} />
       </Svg>
     </Animated.View>
   );

@@ -2,35 +2,39 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { formatMinutes } from '../../lib/stats';
 import { formatClock } from '../../lib/goals';
-import { authErrorText, checkPostText, createPost } from '../../lib/community';
+import { authErrorText, checkPostText, createPost, PHOTO_READY } from '../../lib/community';
+import { t } from '../../lib/i18n';
 
 const MAX = 300;
 
-// 投稿を書く画面。ひとこと・今日の勉強の記録・写真（ノートなど）をのせられる
+// 投稿を書く画面。ひとこと・今日の勉強の記録・写真（ノートや、わたしの森の写真）をのせられる
+// 森の画面から来たとき（?from=forest&photo=...）は、森の写真と最新の勉強の記録を最初から入れておく
 export default function NewPostScreen() {
   const study = useStudy();
   const { settings, subjects, materials } = study;
-  const [text, setText] = useState('');
-  const [imageUri, setImageUri] = useState(null);
-  const [sessionId, setSessionId] = useState(null);
-  const [busy, setBusy] = useState(false);
-
+  const params = useLocalSearchParams();
+  const fromForest = params.from === 'forest';
   // 今日と昨日の記録から選べる
   const recent = [...study.sessions].sort((a, b) => b.at - a.at).filter((s) => Date.now() - s.at < 2 * 86400000).slice(0, 6);
+  const [text, setText] = useState(() => (fromForest ? t(`わたしの森が${study.forest.length}本になりました🌷 `, `My forest now has ${study.forest.length} plants 🌷 `) : ''));
+  const [imageUri, setImageUri] = useState(PHOTO_READY && typeof params.photo === 'string' ? params.photo : null);
+  const [sessionId, setSessionId] = useState(() => (fromForest ? (recent[0]?.id ?? null) : null));
+  const [busy, setBusy] = useState(false);
+
   const session = recent.find((s) => s.id === sessionId);
 
   if (!settings.nickname) {
     return (
       <View style={styles.center}>
-        <Text style={styles.centerText}>投稿するには、先にニックネームを決めてください</Text>
-        <Button label="公開の設定へ" size="small" onPress={() => router.replace('/community?tab=settings')} />
+        <Text style={styles.centerText}>{t('投稿するには、先にニックネームを決めてください', 'Set a nickname before posting')}</Text>
+        <Button label={t('公開の設定へ', 'Go to Sharing')} size="small" onPress={() => router.replace('/community?tab=settings')} />
       </View>
     );
   }
@@ -46,10 +50,10 @@ export default function NewPostScreen() {
   };
 
   const choosePhoto = () => {
-    Alert.alert('写真をのせる', 'ノートや問題集など。顔や名前・住所が写らないように気をつけてください', [
-      { text: 'カメラで撮る', onPress: () => pick(true) },
-      { text: 'アルバムから選ぶ', onPress: () => pick(false) },
-      { text: 'キャンセル', style: 'cancel' },
+    Alert.alert('写真をのせる', t('ノートや問題集など。顔や名前・住所が写らないように気をつけてください', 'Notes, workbooks, etc. Make sure faces, names and addresses aren\'t visible.'), [
+      { text: t('カメラで撮る', 'Take a photo'), onPress: () => pick(true) },
+      { text: t('アルバムから選ぶ', 'Choose from library'), onPress: () => pick(false) },
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
     ]);
   };
 
@@ -62,7 +66,8 @@ export default function NewPostScreen() {
       await createPost({ text, imageUri, session, subjects, materials, nickname: settings.nickname });
       router.back();
     } catch (e) {
-      Alert.alert('投稿できませんでした', authErrorText(e));
+      console.warn('createPost failed', e?.code, e?.message);
+      Alert.alert(t('投稿できませんでした', 'Could not post'), authErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -75,7 +80,7 @@ export default function NewPostScreen() {
         <Field
           value={text}
           onChangeText={setText}
-          placeholder="今日の勉強はどうだった？（例：英単語100個おわった！明日は長文）"
+          placeholder={t('今日の勉強はどうだった？（例：英単語100個おわった！明日は長文）', 'How did studying go today? (e.g. Finished 100 words! Reading tomorrow)')}
           multiline
           maxLength={MAX}
           style={styles.input}
@@ -93,14 +98,18 @@ export default function NewPostScreen() {
           </View>
         )}
 
-        <Pressable onPress={choosePhoto} style={styles.photoBtn}>
-          <Ionicons name="image-outline" size={20} color={colors.accent} />
-          <Text style={styles.photoText}>{imageUri ? '写真を変える' : '写真をのせる'}</Text>
-        </Pressable>
+        {PHOTO_READY ? (
+          <Pressable onPress={choosePhoto} style={styles.photoBtn}>
+            <Ionicons name="image-outline" size={20} color={colors.accent} />
+            <Text style={styles.photoText}>{imageUri ? t('写真を変える', 'Change photo') : t('写真をのせる', 'Add a photo')}</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.sub}>{t('写真の投稿は準備中です', 'Photo posts are coming soon')}</Text>
+        )}
       </Card>
 
-      <Card title="勉強の記録をつける（えらばなくてもOK）">
-        {recent.length === 0 && <Text style={styles.sub}>今日・昨日の記録はありません</Text>}
+      <Card title={t('勉強の記録をつける（えらばなくてもOK）', 'Attach a study record (optional)')}>
+        {recent.length === 0 && <Text style={styles.sub}>{t('今日・昨日の記録はありません', 'No records from today or yesterday')}</Text>}
         {recent.map((s) => {
           const subject = subjects.find((x) => x.id === s.subjectId);
           const on = s.id === sessionId;
@@ -108,7 +117,7 @@ export default function NewPostScreen() {
             <Pressable key={s.id} onPress={() => setSessionId(on ? null : s.id)} style={[styles.sessionRow, on && styles.sessionOn]}>
               <View style={[styles.swatch, { backgroundColor: subject?.color ?? colors.faint }]} />
               <Text style={styles.sessionText} numberOfLines={1}>
-                {subject?.name ?? 'その他'}　{formatMinutes(s.minutes)}
+                {subject?.name ?? t('その他', 'Other')}　{formatMinutes(s.minutes)}
               </Text>
               <Text style={styles.sub}>{formatClock(new Date(s.at))}</Text>
               <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={on ? colors.accent : colors.faint} />
@@ -117,9 +126,9 @@ export default function NewPostScreen() {
         })}
       </Card>
 
-      <Button label="投稿する" icon="paper-plane-outline" onPress={submit} disabled={busy} />
+      <Button label={t('投稿する', 'Post')} icon="paper-plane-outline" onPress={submit} disabled={busy} />
       {busy && <ActivityIndicator style={{ marginTop: 12 }} color={colors.accent} />}
-      <Text style={styles.note}>投稿はほかの人に見られます。悪口や個人情報は書かないでください。自分の投稿はあとから消せます。</Text>
+      <Text style={styles.note}>{t('投稿はほかの人に見られます。悪口や個人情報は書かないでください。自分の投稿はあとから消せます。', 'Posts are public. Please don\'t write anything mean or personal. You can delete your posts later.')}</Text>
     </KeyboardAwareScroll>
   );
 }

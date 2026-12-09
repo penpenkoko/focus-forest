@@ -18,15 +18,25 @@ import { randomBreakMessage } from '../lib/messages';
 import { syncWidget } from '../lib/widgetSync';
 import { checkPremium } from '../lib/purchases';
 import { COMMUNITY_READY, deletePost, postSession, publishForest, uploadUserData } from '../lib/community';
-import { getStage } from '../lib/treeStages';
+import { getStage, isFlower, normalizeType } from '../lib/treeStages';
+import { isNewEntry, isNewSpecies, rollColor } from '../lib/collection';
+import { setLang, t } from '../lib/i18n';
+import { COIN, dayKeyOf, getShopItem, GOLDEN_INTERVAL, weatherOf } from '../lib/fun';
 
 // アプリ全体のデータ。この形のまま端末に保存される
 const INITIAL = {
   settings: DEFAULT_SETTINGS,
   premium: false,
   timer: { mode: 'work', status: 'idle', endAt: null, pausedRemaining: null, cycle: 0 },
-  tree: { water: 0, type: 'oak' },
-  forest: [], // 育てきった木 [{ id, type, completedAt }]
+  tree: { water: 0, type: 'tulip', color: 'red' }, // color: 咲く色（collection.js）
+  // しずくコイン・ショップ・毎日のミッション（lib/fun.js）
+  coins: 0,
+  items: {}, // 持っているどうぐ { fertilizer: 2, luckySeed: 1 }
+  decorations: [], // 買った森の飾りの id
+  lucky: false, // 幸運のおまもりを使っている（次の色がレアになりやすい）
+  daily: { date: null, flags: {}, claimed: {}, login: false }, // 今日のミッションの進みぐあい
+  lastGoldenAt: 0, // 金色のちょうちょをつかまえた時刻
+  forest: [], // 育てきった花や木（森に植えたもの） [{ id, type, color, completedAt, pos?, name? }]
   sessions: [], // 勉強記録 [{ id, at, date, minutes, subjectId, materialId?, memo?, kind?: 'stopwatch', manual? }]
   materials: [], // 教材 [{ id, name, subjectId, totalPages, page, createdAt, done? }]
   currentMaterialId: null,
@@ -34,7 +44,8 @@ const INITIAL = {
   stopwatch: { status: 'idle', startedAt: null, elapsed: 0 }, // elapsed: 一時停止までにたまった秒数
   subjects: DEFAULT_SUBJECTS,
   currentSubjectId: DEFAULT_SUBJECTS[0].id,
-  todos: [], // 今日やること [{ id, text, done }]
+  todos: [], // 今日やること [{ id, text, done, repeat? }]（repeat: 毎日くり返す）
+  todosDate: null, // やることリストを最後に整えた日（日付が変わったら、完了したものを片づける）
   notes: {}, // 日ごとのメモ { 'YYYY-MM-DD': 'テキスト' }
   exam: null, // 試験・目標日 { name, date, targetHours, startDate }
   guideDismissed: false, // 「使い方」を閉じたか
@@ -46,8 +57,13 @@ function mergeSaved(saved) {
     ...saved,
     settings: { ...DEFAULT_SETTINGS, ...saved.settings },
     timer: { ...INITIAL.timer, ...saved.timer },
-    tree: { ...INITIAL.tree, ...saved.tree },
+    // 知らない種類（古いデータなど）は、いちばん最初の種類にする
+    // 満開までの回数を減らしたので、前のデータで多くたまっていても満開でとめる
+    tree: { ...INITIAL.tree, ...saved.tree, type: normalizeType(saved.tree?.type ?? INITIAL.tree.type), water: Math.min(WATER_TO_COMPLETE, saved.tree?.water ?? 0) },
+    forest: (saved.forest ?? []).map((f) => ({ ...f, type: normalizeType(f.type) })),
     stopwatch: { ...INITIAL.stopwatch, ...saved.stopwatch },
+    items: { ...saved.items },
+    daily: { ...INITIAL.daily, ...saved.daily },
   };
 }
 
@@ -63,13 +79,55 @@ function currentMaterialOf(d) {
   return m && m.subjectId === d.currentSubjectId && !m.done ? m.id : null;
 }
 
+// 今日のミッションの記録（日付が変わっていたら新しくする）
+function dailyOf(d) {
+  const today = dayKeyOf();
+  return d.daily?.date === today ? d.daily : { date: today, flags: {}, claimed: {}, login: false };
+}
+
+// 水やり n 回分のしずく（雨の日は2倍）
+function coinsForWaters(n) {
+  return n * COIN.perSet * (weatherOf() === 'rain' ? COIN.rainBonus : 1);
+}
+
 // ストップウォッチの経過秒数
 export function stopwatchSeconds(sw, now = Date.now()) {
   return sw.status === 'running' ? sw.elapsed + Math.floor((now - sw.startedAt) / 1000) : sw.elapsed;
 }
 
+// 日付が変わったら：終わった「1回だけ」のものは消し、「毎日」のものは未完了にもどす
+function rollTodos(d) {
+  const today = dayKeyOf();
+  if (d.todosDate === today) return null;
+  return {
+    todosDate: today,
+    todos: d.todosDate ? d.todos.filter((x) => x.repeat || !x.done).map((x) => (x.repeat ? { ...x, done: false } : x)) : d.todos,
+  };
+}
+
 function newId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// 花や木に n 回水をあげる。満開のまま水をもらったら、先に森へ植えてから新しい種に水をあげる
+// （満開の花がむだにならず、ちゃんと森に植わるように）
+function growTree(d, n) {
+  let tree = d.tree;
+  let forest = d.forest;
+  let lucky = d.lucky;
+  let coins = 0;
+  const planted = [];
+  for (let i = 0; i < n; i++) {
+    if (tree.water >= WATER_TO_COMPLETE) {
+      planted.push(tree);
+      forest = [...forest, { id: newId(), type: tree.type, color: tree.color, completedAt: Date.now() }];
+      tree = { ...tree, water: 0, color: rollColor(tree.type, Math.random, lucky ? 5 : 1) };
+      lucky = false;
+      coins += COIN.plant;
+    }
+    tree = { ...tree, water: tree.water + 1 };
+  }
+  return { tree, forest, lucky, coins, planted };
 }
 
 const StudyContext = createContext(null);
@@ -86,12 +144,16 @@ export function StudyProvider({ children }) {
   // お祝いカード { kind: 'stage' | 'forest' | 'badge', stage?, badges: [] }
   const [celebration, setCelebration] = useState(null);
   const [breakMessage, setBreakMessage] = useState(randomBreakMessage);
+  // タイマーが時間になった時刻（チャイムを鳴らすのに使う）
+  const [timerEndedAt, setTimerEndedAt] = useState(null);
 
   // ボタンの処理の中で、いつも最新のデータを読めるようにする
   const dataRef = useRef(data);
   dataRef.current = data;
 
   const { timer, settings } = data;
+  // 言語（日本語・英語）。描画の前に切りかえておくと、画面の文がその言語になる
+  setLang(settings.language ?? 'ja');
 
   useEffect(() => {
     loadState().then((saved) => {
@@ -122,13 +184,21 @@ export function StudyProvider({ children }) {
     return () => clearInterval(id);
   }, [timer.status, data.stopwatch.status]);
 
-  // アプリに戻ってきたらすぐ時計を合わせる
+  // アプリに戻ってきたらすぐ時計を合わせる。日付が変わっていたら、やることリストを整える
   useEffect(() => {
+    if (!loaded) return;
+    const roll = () => {
+      const patch = rollTodos(dataRef.current);
+      if (patch) setData((d) => ({ ...d, ...rollTodos(d) }));
+    };
+    roll();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setNow(Date.now());
+      if (state !== 'active') return;
+      setNow(Date.now());
+      roll();
     });
     return () => sub.remove();
-  }, []);
+  }, [loaded]);
 
   // 森を公開しているときは、木や記録が変わったら少し待ってからサーバーに送る
   const totalMinutes = data.sessions.reduce((sum, s) => sum + s.minutes, 0);
@@ -179,11 +249,21 @@ export function StudyProvider({ children }) {
   }, [loaded, data, settings.accountEmail]);
 
   // 毎日のリマインダー通知を、設定に合わせて予約・取り消しする
+  // 「今日はもう勉強した」日は、今日の分を出さない（勉強したらすぐ取り消す）
+  const studiedToday = data.sessions.some((s) => s.date === dayKey());
+  const [appActiveAt, setAppActiveAt] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setAppActiveAt(Date.now());
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!loaded) return;
-    if (settings.reminder) scheduleDailyReminder(settings.reminderHour, settings.reminderMinute);
-    else cancelDailyReminder();
-  }, [loaded, settings.reminder, settings.reminderHour, settings.reminderMinute]);
+    if (settings.reminder) {
+      scheduleDailyReminder(settings.reminderHour, settings.reminderMinute, settings.reminderSkipStudied && studiedToday);
+    } else cancelDailyReminder();
+  }, [loaded, settings.reminder, settings.reminderHour, settings.reminderMinute, settings.reminderSkipStudied, studiedToday, appActiveAt]);
 
   // タイマー中は画面を消さない
   useEffect(() => {
@@ -214,12 +294,13 @@ export function StudyProvider({ children }) {
   useEffect(() => {
     if (timer.status !== 'running' || now < timer.endAt) return;
     vibrate('success');
+    setTimerEndedAt(Date.now());
     if (timer.mode === 'work') {
       setTimer({ status: 'needsWater', endAt: null, pausedRemaining: 0 });
     } else if (settings.autoStartNext) {
       const endAt = Date.now() + durationOf('work', settings) * 1000;
       notifyAt(endAt, 'work');
-      setTimer({ mode: 'work', status: 'running', endAt, pausedRemaining: null });
+      setTimer({ mode: 'work', status: 'running', endAt, pausedRemaining: null, planned: durationOf('work', settings) });
     } else {
       setTimer({ mode: 'work', status: 'idle', endAt: null, pausedRemaining: null });
     }
@@ -237,6 +318,31 @@ export function StudyProvider({ children }) {
     return added;
   };
 
+  // 水やりのあとのお祝い。森に植わった花があればそれを、なければ成長した段階を見せる
+  const celebrateGrowth = (d, next, planted) => {
+    const badges = checkNewBadges(d, next);
+    if (planted.length) {
+      const p = planted[planted.length - 1];
+      setCelebration({
+        kind: 'forest',
+        auto: true,
+        badges,
+        count: next.forest.length,
+        isTree: !isFlower(p.type),
+        type: p.type,
+        color: p.color,
+        newEntry: isNewEntry(d.forest, p.type, p.color),
+        newSpecies: isNewSpecies(d.forest, p.type),
+      });
+      return;
+    }
+    const before = getStage(d.tree.water, d.tree.type);
+    const after = getStage(next.tree.water, next.tree.type);
+    if (before.name !== after.name) {
+      setCelebration({ kind: 'stage', stage: after, water: next.tree.water, type: next.tree.type, color: next.tree.color, badges, complete: next.tree.water >= WATER_TO_COMPLETE });
+    } else if (badges.length) setCelebration({ kind: 'badge', badges });
+  };
+
   const actions = {
     // ---- タイマー ----
     start() {
@@ -244,7 +350,9 @@ export function StudyProvider({ children }) {
       const endAt = Date.now() + remaining * 1000;
       notifyAt(endAt, d.timer.mode);
       vibrate('light');
-      setTimer({ status: 'running', endAt, pausedRemaining: null });
+      // planned: このセットの長さ（のばした分もふくむ）。途中で終えたときの記録に使う
+      const planned = d.timer.status === 'idle' ? remaining : (d.timer.planned ?? durationOf(d.timer.mode, d.settings));
+      setTimer({ status: 'running', endAt, pausedRemaining: null, planned });
     },
     pause() {
       cancelTimerEnd();
@@ -258,6 +366,45 @@ export function StudyProvider({ children }) {
       cancelTimerEnd();
       setTimer({ mode: 'work', status: 'idle', endAt: null, pausedRemaining: null });
     },
+    // 時間をのばす（動いているとき・一時停止中）
+    extendTimer(minutes = 5) {
+      const d = dataRef.current;
+      vibrate('light');
+      if (d.timer.status === 'running') {
+        const endAt = d.timer.endAt + minutes * 60 * 1000;
+        notifyAt(endAt, d.timer.mode);
+        setTimer({ endAt, planned: (d.timer.planned ?? durationOf(d.timer.mode, d.settings)) + minutes * 60 });
+      } else if (d.timer.status === 'paused') {
+        setTimer({ pausedRemaining: (d.timer.pausedRemaining ?? 0) + minutes * 60, planned: (d.timer.planned ?? durationOf(d.timer.mode, d.settings)) + minutes * 60 });
+      }
+    },
+    // 集中のセットを途中で終えて、そこまでの時間を記録する（水やりはなし）。記録した分数を返す
+    finishEarly() {
+      const d = dataRef.current;
+      if (d.timer.mode !== 'work' || (d.timer.status !== 'running' && d.timer.status !== 'paused')) return 0;
+      const total = durationOf('work', d.settings);
+      const left = d.timer.status === 'running' ? Math.max(0, Math.ceil((d.timer.endAt - Date.now()) / 1000)) : d.timer.pausedRemaining ?? total;
+      // のばした分もふくめて、実際に集中した時間
+      const elapsed = Math.max(0, (d.timer.planned ?? total) - left);
+      const minutes = Math.round(elapsed / 60);
+      cancelTimerEnd();
+      if (minutes < 1) {
+        setTimer({ status: 'idle', endAt: null, pausedRemaining: null });
+        return 0;
+      }
+      const session = {
+        id: newId(),
+        at: Date.now(),
+        date: dayKey(),
+        minutes,
+        subjectId: d.currentSubjectId,
+        materialId: currentMaterialOf(d),
+        kind: 'partial',
+      };
+      vibrate('success');
+      setData({ ...d, sessions: [...d.sessions, session], timer: { ...d.timer, status: 'idle', endAt: null, pausedRemaining: null } });
+      return minutes;
+    },
     // 1セット終わったら水やり → 記録して、そのまま休憩を始める
     water() {
       const d = dataRef.current;
@@ -265,26 +412,24 @@ export function StudyProvider({ children }) {
         id: newId(),
         at: Date.now(),
         date: dayKey(),
-        minutes: d.settings.workMinutes,
+        minutes: Math.max(d.settings.workMinutes, Math.round((d.timer.planned ?? 0) / 60)),
         subjectId: d.currentSubjectId,
         materialId: currentMaterialOf(d),
       };
       const cycle = d.timer.cycle + 1;
       const mode = cycle % d.settings.setsBeforeLongBreak === 0 ? 'longBreak' : 'break';
       const endAt = Date.now() + durationOf(mode, d.settings) * 1000;
+      const grown = growTree(d, 1);
       const next = {
         ...d,
         sessions: [...d.sessions, session],
-        tree: { ...d.tree, water: Math.min(WATER_TO_COMPLETE, d.tree.water + 1) },
-        timer: { mode, status: 'running', endAt, pausedRemaining: null, cycle },
+        tree: grown.tree,
+        forest: grown.forest,
+        lucky: grown.lucky,
+        timer: { mode, status: 'running', endAt, pausedRemaining: null, cycle, planned: durationOf(mode, d.settings) },
+        coins: (d.coins ?? 0) + coinsForWaters(1) + grown.coins,
       };
-      const badges = checkNewBadges(d, next);
-      const before = getStage(d.tree.water, d.tree.type);
-      const after = getStage(next.tree.water, next.tree.type);
-      if (before.name !== after.name) {
-        setCelebration({ kind: 'stage', stage: after, water: next.tree.water, type: next.tree.type, badges });
-      }
-      else if (badges.length) setCelebration({ kind: 'badge', badges });
+      celebrateGrowth(d, next, grown.planted);
       setBreakMessage(randomBreakMessage());
       notifyAt(endAt, mode);
       vibrate('medium');
@@ -324,18 +469,17 @@ export function StudyProvider({ children }) {
         kind: 'stopwatch',
       };
       const waters = Math.floor(minutes / d.settings.workMinutes);
+      const grown = growTree(d, waters);
       const next = {
         ...d,
         sessions: [...d.sessions, session],
         stopwatch: INITIAL.stopwatch,
-        tree: { ...d.tree, water: Math.min(WATER_TO_COMPLETE, d.tree.water + waters) },
+        tree: grown.tree,
+        forest: grown.forest,
+        lucky: grown.lucky,
+        coins: (d.coins ?? 0) + coinsForWaters(waters) + grown.coins,
       };
-      const badges = checkNewBadges(d, next);
-      const before = getStage(d.tree.water, d.tree.type);
-      const after = getStage(next.tree.water, next.tree.type);
-      if (before.name !== after.name) {
-        setCelebration({ kind: 'stage', stage: after, water: next.tree.water, type: next.tree.type, badges });
-      } else if (badges.length) setCelebration({ kind: 'badge', badges });
+      celebrateGrowth(d, next, grown.planted);
       vibrate('success');
       setData(next);
       return minutes;
@@ -366,6 +510,21 @@ export function StudyProvider({ children }) {
     exportData() {
       return JSON.stringify({ app: 'benkyo-no-ki', version: 1, exportedAt: Date.now(), data: dataRef.current });
     },
+    // 勉強記録を表計算ソフトで開ける形（CSV）にする
+    exportCsv() {
+      const d = dataRef.current;
+      const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const head = [t('日付', 'Date'), t('終了時刻', 'End time'), t('分', 'Minutes'), t('科目', 'Subject'), t('教材', 'Material'), t('種類', 'Type'), t('メモ', 'Memo')];
+      const rows = [...d.sessions]
+        .sort((a, b) => a.at - b.at)
+        .map((s) => {
+          const at = new Date(s.at);
+          const time = s.manual ? '' : `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+          const kind = s.manual ? t('手動', 'Manual') : s.kind === 'stopwatch' ? t('ストップウォッチ', 'Stopwatch') : s.kind === 'partial' ? t('途中まで', 'Partial') : t('タイマー', 'Timer');
+          return [s.date, time, s.minutes, d.subjects.find((x) => x.id === s.subjectId)?.name ?? '', d.materials.find((m) => m.id === s.materialId)?.name ?? '', kind, s.memo ?? ''].map(q).join(',');
+        });
+      return [head.map(q).join(','), ...rows].join('\n');
+    },
     // 書き出したデータを読み込む。成功したら true
     importData(text) {
       try {
@@ -383,22 +542,115 @@ export function StudyProvider({ children }) {
     // ---- 木と森 ----
     plantTree() {
       const d = dataRef.current;
+      if (d.tree.water < WATER_TO_COMPLETE) return;
       const next = {
         ...d,
-        forest: [...d.forest, { id: newId(), type: d.tree.type, completedAt: Date.now() }],
-        tree: { ...d.tree, water: 0 },
+        forest: [...d.forest, { id: newId(), type: d.tree.type, color: d.tree.color, completedAt: Date.now() }],
+        // 次も同じ種類。咲く色はまた運しだい（種えらびの画面で変えられる）
+        tree: { ...d.tree, water: 0, color: rollColor(d.tree.type, Math.random, d.lucky ? 5 : 1) },
+        lucky: false,
+        coins: (d.coins ?? 0) + COIN.plant,
       };
       const badges = checkNewBadges(d, next);
-      setCelebration({ kind: 'forest', badges, count: next.forest.length });
+      setCelebration({
+        kind: 'forest',
+        badges,
+        count: next.forest.length,
+        isTree: !isFlower(d.tree.type),
+        type: d.tree.type,
+        color: d.tree.color,
+        newEntry: isNewEntry(d.forest, d.tree.type, d.tree.color),
+        newSpecies: isNewSpecies(d.forest, d.tree.type),
+      });
       vibrate('success');
       setData(next);
     },
     // 森の木を好きな場所に動かす。pos = { fx, fy }（森の幅・草原の高さに対する割合 0〜1）
+    // 森に植えた花に名前をつける
+    nameForestTree(id, name) {
+      update((d) => ({ forest: d.forest.map((t) => (t.id === id ? { ...t, name: name.slice(0, 16) } : t)) }));
+    },
     moveForestTree(id, pos) {
       update((d) => ({ forest: d.forest.map((t) => (t.id === id ? { ...t, pos } : t)) }));
     },
+    // 育てる種類をえらぶ。咲く色はこのときに決まる（咲くまでのお楽しみ）
     setTreeType(type) {
-      update((d) => ({ tree: { ...d.tree, type } }));
+      update((d) =>
+        d.tree.type === type && !d.lucky ? {} : { tree: { ...d.tree, type, color: rollColor(type, Math.random, d.lucky ? 5 : 1) }, lucky: false }
+      );
+    },
+
+    // ---- しずくコイン・ショップ・ミッション ----
+    // ショップで買う。買えたら true
+    buy(id) {
+      const d = dataRef.current;
+      const item = getShopItem(id);
+      if (!item || (d.coins ?? 0) < item.price) return false;
+      if (item.kind === 'deco' && d.decorations.includes(id)) return false;
+      vibrate('success');
+      update((x) => ({
+        coins: x.coins - item.price,
+        ...(item.kind === 'deco'
+          ? { decorations: [...x.decorations, id] }
+          : { items: { ...x.items, [id]: (x.items[id] ?? 0) + 1 } }),
+      }));
+      return true;
+    },
+    // どうぐを使う
+    useItem(id) {
+      const d = dataRef.current;
+      if (!(d.items[id] > 0)) return false;
+      if (id === 'fertilizer') {
+        if (d.tree.water >= WATER_TO_COMPLETE) return false;
+        const next = { ...d, items: { ...d.items, fertilizer: d.items.fertilizer - 1 }, tree: { ...d.tree, water: d.tree.water + 1 } };
+        celebrateGrowth(d, next, []);
+        vibrate('success');
+        setData(next);
+        return true;
+      }
+      if (id === 'luckySeed') {
+        if (d.lucky) return false;
+        vibrate('success');
+        update((x) => ({ items: { ...x.items, luckySeed: x.items.luckySeed - 1 }, lucky: true }));
+        return true;
+      }
+      return false;
+    },
+    // ミッション用のしるし（photo / tap / zukan / golden）
+    flagDaily(flag) {
+      const d = dataRef.current;
+      if (dailyOf(d).flags[flag]) return;
+      update((x) => {
+        const daily = dailyOf(x);
+        return { daily: { ...daily, flags: { ...daily.flags, [flag]: true } } };
+      });
+    },
+    claimMission(id, reward) {
+      const d = dataRef.current;
+      if (dailyOf(d).claimed[id]) return;
+      vibrate('success');
+      update((x) => {
+        const daily = dailyOf(x);
+        return { coins: (x.coins ?? 0) + reward, daily: { ...daily, claimed: { ...daily.claimed, [id]: true } } };
+      });
+    },
+    claimLogin() {
+      const d = dataRef.current;
+      if (dailyOf(d).login) return false;
+      vibrate('success');
+      update((x) => ({ coins: (x.coins ?? 0) + COIN.login, daily: { ...dailyOf(x), login: true } }));
+      return true;
+    },
+    // 金色のちょうちょをつかまえる（20分に1回）
+    catchGolden() {
+      const d = dataRef.current;
+      if (Date.now() - (d.lastGoldenAt ?? 0) < GOLDEN_INTERVAL) return false;
+      vibrate('success');
+      update((x) => {
+        const daily = dailyOf(x);
+        return { coins: (x.coins ?? 0) + COIN.golden, lastGoldenAt: Date.now(), daily: { ...daily, flags: { ...daily.flags, golden: true } } };
+      });
+      return true;
     },
 
     // ---- 科目 ----
@@ -416,6 +668,20 @@ export function StudyProvider({ children }) {
           { id: newId(), name, color: SUBJECT_COLORS[d.subjects.length % SUBJECT_COLORS.length] },
         ],
       }));
+    },
+    updateSubject(id, patch) {
+      update((d) => ({ subjects: d.subjects.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+    },
+    // 科目の並びを1つ上（-1）・下（+1）に動かす
+    moveSubject(id, dir) {
+      update((d) => {
+        const i = d.subjects.findIndex((x) => x.id === id);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= d.subjects.length) return {};
+        const subjects = [...d.subjects];
+        [subjects[i], subjects[j]] = [subjects[j], subjects[i]];
+        return { subjects };
+      });
     },
     removeSubject(id) {
       update((d) => {
@@ -443,8 +709,22 @@ export function StudyProvider({ children }) {
     },
 
     // ---- やることリスト ----
-    addTodo(text) {
-      update((d) => ({ todos: [...d.todos, { id: newId(), text, done: false }] }));
+    addTodo(text, repeat = false) {
+      update((d) => ({ todos: [...d.todos, { id: newId(), text, done: false, ...(repeat ? { repeat: true } : {}) }], todosDate: d.todosDate ?? dayKeyOf() }));
+    },
+    editTodo(id, patch) {
+      update((d) => ({ todos: d.todos.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+    },
+    // 1つ上・下に動かす
+    moveTodo(id, dir) {
+      update((d) => {
+        const i = d.todos.findIndex((x) => x.id === id);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= d.todos.length) return {};
+        const todos = [...d.todos];
+        [todos[i], todos[j]] = [todos[j], todos[i]];
+        return { todos };
+      });
     },
     toggleTodo(id) {
       vibrate('light');
@@ -470,7 +750,16 @@ export function StudyProvider({ children }) {
       update((d) => ({ settings: { ...d.settings, blockedForests: [] } }));
     },
     updateSettings(patch) {
-      update((d) => ({ settings: { ...d.settings, ...patch } }));
+      update((d) => {
+        const next = { settings: { ...d.settings, ...patch } };
+        // 言語を変えたら、最初から入っている科目（名前を変えていないもの）の名前もその言語にする
+        if (patch.language && patch.language !== d.settings.language) {
+          const names = { english: ['英語', 'English'], math: ['数学', 'Math'], other: ['その他', 'Other'] };
+          const idx = patch.language === 'en' ? 1 : 0;
+          next.subjects = d.subjects.map((sub) => (names[sub.id] && names[sub.id].includes(sub.name) ? { ...sub, name: names[sub.id][idx] } : sub));
+        }
+        return next;
+      });
     },
     setPremium(premium) {
       update(() => ({ premium }));
@@ -495,10 +784,12 @@ export function StudyProvider({ children }) {
 
   const value = {
     ...data,
+    loaded,
     remaining,
     stopwatchElapsed: stopwatchSeconds(data.stopwatch, now),
     lastBackupAt,
-    totalSeconds: durationOf(timer.mode, settings),
+    totalSeconds: timer.status === 'idle' ? durationOf(timer.mode, settings) : (timer.planned ?? durationOf(timer.mode, settings)),
+    timerEndedAt,
     breakMessage,
     newBadges,
     celebration,

@@ -3,6 +3,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, CONTENT_MAX_WIDTH } from '../../lib/theme';
+import { useStudy } from '../../state/StudyContext';
+import { t } from '../../lib/i18n';
 
 // 選んでいるタブは塗りつぶしのアイコン＋上に小さな印
 function icon(name) {
@@ -16,6 +18,7 @@ function icon(name) {
 export default function TabLayout() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  useStudy(); // 言語が変わったら、タブの名前も変える
   const landscape = width > height;
 
   // 横向きのときは、中身を中央の読みやすい幅にまとめる（ノッチにも重ならない）
@@ -27,7 +30,8 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.text,
+        // 白いシンプルなタブバー。選んでいるタブだけ緑
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.faint,
         // 高さを決めておかないと、上の余白のぶん文字が下に押し出されて見えなくなる
         tabBarStyle: [styles.tabBar, { height: 60 + insets.bottom }],
@@ -38,17 +42,18 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'タイマー',
+          title: t('タイマー', 'Timer'),
           tabBarIcon: icon('timer'),
           // 横向きのタイマーは全画面で見せる（余白はタイマー画面側で調整）
           sceneStyle: { backgroundColor: colors.bg },
           ...(landscape && { tabBarStyle: { display: 'none' } }),
         }}
       />
-      <Tabs.Screen name="calendar" options={{ title: 'カレンダー', tabBarIcon: icon('calendar') }} />
-      <Tabs.Screen name="stats" options={{ title: '目標・記録', tabBarIcon: icon('stats-chart') }} />
-      <Tabs.Screen name="forest" options={{ title: '森', tabBarIcon: icon('leaf') }} />
-      <Tabs.Screen name="settings" options={{ title: '設定', tabBarIcon: icon('settings') }} />
+      <Tabs.Screen name="calendar" options={{ title: t('カレンダー', 'Calendar'), tabBarIcon: icon('calendar') }} />
+      <Tabs.Screen name="stats" options={{ title: t('記録', 'Goals'), tabBarIcon: icon('stats-chart') }} />
+      <Tabs.Screen name="forest" options={{ title: t('森', 'Forest'), tabBarIcon: icon('leaf') }} />
+      <Tabs.Screen name="everyone" options={{ title: t('みんな', 'Community'), tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="settings" options={{ title: t('設定', 'Settings'), tabBarIcon: icon('settings') }} />
     </Tabs>
   );
 }
@@ -60,9 +65,10 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: 6,
     elevation: 0,
+    shadowOpacity: 0,
   },
   tabLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
   },

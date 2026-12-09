@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import * as Notifications from 'expo-notifications';
 
 export async function ensureNotificationPermission() {
@@ -16,9 +17,9 @@ const TIMER_ID = 'timer-end';
 const REMINDER_ID = 'daily-reminder';
 
 const MESSAGES = {
-  work: { title: '1セット完了！', body: 'おつかれさま。アプリを開いて木に水をあげよう' },
-  break: { title: '休憩おわり', body: '次のセットを始めよう' },
-  longBreak: { title: '長い休憩おわり', body: 'リフレッシュできた？次のセットを始めよう' },
+  work: { get title() { return t('1セット完了！', 'Set complete!'); }, get body() { return t('おつかれさま。アプリを開いて花に水をあげよう', 'Nice work. Open the app and water your plant'); } },
+  break: { get title() { return t('休憩おわり', 'Break is over'); }, get body() { return t('次のセットを始めよう', 'Start your next set'); } },
+  longBreak: { get title() { return t('長い休憩おわり', 'Long break is over'); }, get body() { return t('リフレッシュできた？次のセットを始めよう', 'Feeling refreshed? Start your next set'); } },
 };
 
 // タイマーが終わる時刻に通知を予約する（前の予約は取り消す）
@@ -43,16 +44,30 @@ export async function cancelTimerEnd() {
   }
 }
 
-// 毎日 hour:minute に「勉強しよう」と通知する
-export async function scheduleDailyReminder(hour, minute) {
+// これから14日分のリマインダー（1日ずつ予約するので「今日はもう勉強した」日だけ外せる）
+const REMINDER_DAYS = 14;
+const reminderContent = () => ({
+  title: t('勉強の時間です', 'Time to study'),
+  body: t('今日も1セットだけ始めてみよう。花が待っています', 'Just start one set today. Your plant is waiting'),
+  sound: true,
+});
+
+// 毎日 hour:minute に「勉強しよう」と通知する。skipToday のときは今日の分を出さない
+export async function scheduleDailyReminder(hour, minute, skipToday = false) {
   try {
     if (!(await ensureNotificationPermission())) return false;
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
-    await Notifications.scheduleNotificationAsync({
-      identifier: REMINDER_ID,
-      content: { title: '勉強の時間です', body: '今日も1セットだけ始めてみよう。木が待っています', sound: true },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
-    });
+    await cancelDailyReminder();
+    const now = new Date();
+    for (let i = 0; i < REMINDER_DAYS; i++) {
+      if (i === 0 && skipToday) continue;
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute, 0);
+      if (date <= now) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${REMINDER_ID}-${i}`,
+        content: reminderContent(),
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+      });
+    }
     return true;
   } catch {
     return false;
@@ -60,9 +75,7 @@ export async function scheduleDailyReminder(hour, minute) {
 }
 
 export async function cancelDailyReminder() {
-  try {
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
-  } catch {
-    // 何もしない
-  }
+  // 前の版の「毎日くり返す」予約も消す
+  const ids = [REMINDER_ID, ...Array.from({ length: REMINDER_DAYS }, (_, i) => `${REMINDER_ID}-${i}`)];
+  await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }

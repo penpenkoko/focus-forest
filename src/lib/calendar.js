@@ -1,4 +1,5 @@
 import { dayKey } from './stats';
+import { t } from './i18n';
 
 // その日のセット数に応じたイラスト
 export function dayIllustration(sets, goal) {
@@ -13,10 +14,10 @@ export const LEVEL_BG = ['transparent', '#F1F7EC', '#E2F0D9', '#C9E6B8', '#FBE3E
 
 export function calendarLegend(goal) {
   return [
-    { emoji: '🌱', text: 'すこし勉強', range: '1セット〜' },
-    { emoji: '🌿', text: 'もう少しで目標', range: `${Math.ceil(goal / 2)}セット〜` },
-    { emoji: '🌳', text: '目標達成', range: `${goal}セット〜` },
-    { emoji: '🌸', text: '目標の2倍', range: `${goal * 2}セット〜` },
+    { emoji: '🌱', text: t('すこし勉強', 'A little study'), range: t('1セット〜', '1+ sets') },
+    { emoji: '🌿', text: t('もう少しで目標', 'Almost there'), range: t(`${Math.ceil(goal / 2)}セット〜`, `${Math.ceil(goal / 2)}+ sets`) },
+    { emoji: '🌳', text: t('目標達成', 'Goal reached'), range: t(`${goal}セット〜`, `${goal}+ sets`) },
+    { emoji: '🌸', text: t('目標の2倍', 'Double the goal'), range: t(`${goal * 2}セット〜`, `${goal * 2}+ sets`) },
   ];
 }
 
@@ -33,4 +34,7 @@ export function monthGrid(year, month) {
   return cells;
 }
 
-export const WEEK_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEK_JA = ['月', '火', '水', '木', '金', '土', '日'];
+const WEEK_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// 言語に合わせて曜日を返す（配列のように使える）
+export const WEEK_LABELS = new Proxy(WEEK_JA, { get: (arr, k) => (t('ja', 'en') === 'en' ? WEEK_EN : WEEK_JA)[k] ?? arr[k] });

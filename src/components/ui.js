@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../lib/i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, fonts } from '../lib/theme';
@@ -158,7 +159,7 @@ export function PremiumTag() {
   return (
     <View style={styles.premiumTag}>
       <Ionicons name="star" size={10} color="#fff" />
-      <Text style={styles.premiumTagText}>プレミアム</Text>
+      <Text style={styles.premiumTagText}>{t('プレミアム', 'Premium')}</Text>
     </View>
   );
 }
@@ -171,10 +172,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   screenTitle: {
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: '800',
     color: colors.text,
-    letterSpacing: -0.5,
   },
   screenSubtitle: {
     fontSize: 13,
@@ -184,9 +184,10 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    padding: 18,
+    borderRadius: 14,
+    padding: 16,
     marginBottom: 12,
+    // 影はつけず、細い線だけで区切る
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
@@ -239,10 +240,6 @@ const styles = StyleSheet.create({
   },
   segmentOn: {
     backgroundColor: colors.card,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
   },
   segmentText: {
     fontSize: 15,

@@ -1,4 +1,5 @@
 // 初期設定
+import { t } from './i18n';
 export const DEFAULT_SETTINGS = {
   workMinutes: 25,
   breakMinutes: 5,
@@ -14,18 +15,29 @@ export const DEFAULT_SETTINGS = {
   reminder: false, // 毎日決まった時刻に「勉強しよう」と通知する
   reminderHour: 20,
   reminderMinute: 0,
+  reminderSkipStudied: true, // 今日もう勉強した日はリマインダーを出さない
+  focusSound: 'none', // 集中中に流す音（lib/sounds.js）
+  soundVolume: 0.6,
+  soundInBreak: false, // 休憩中も音を流す
+  endChime: true, // （前の版の設定）時間になったらチャイムを鳴らす
+  endSound: 'chime', // 時間になったときの音（lib/sounds.js の END_SOUNDS）
+  endRepeat: 1, // 終わりの音を何回鳴らすか
   shareForest: false, // 自分の森を「みんなの森」に公開する
   shareStudy: false, // 勉強の記録をタイムラインに公開する
   shareMemo: false, // タイムラインにメモものせる
   nickname: '',
+  language: null, // 'ja' | 'en'。null のときは、はじめに言語をえらぶ画面が出る
+  avatar: null, // 森にいる「わたし」の見た目（lib/three/avatar.js の DEFAULT_AVATAR と同じ形）
+  forestTime: 'auto', // 3Dの森の時間帯：'auto'（いまの時刻）| 'morning' | 'day' | 'evening' | 'night'
   blockedForests: [], // 見ないことにした人（ユーザーID）
   accountEmail: '', // ログインしているメールアドレス（ゲストは空）
 };
 
 // 無料で選べる時間のプリセット
 export const TIME_PRESETS = [
-  { label: '標準', workMinutes: 25, breakMinutes: 5 },
-  { label: 'じっくり', workMinutes: 50, breakMinutes: 10 },
+  { get label() { return t('標準', 'Standard'); }, workMinutes: 25, breakMinutes: 5 },
+  { get label() { return t('短め', 'Short'); }, workMinutes: 15, breakMinutes: 3 },
+  { get label() { return t('じっくり', 'Deep'); }, workMinutes: 50, breakMinutes: 10 },
 ];
 
 export const DEFAULT_SUBJECTS = [
@@ -38,7 +50,7 @@ export const DEFAULT_SUBJECTS = [
 export const FREE_SUBJECT_LIMIT = 3;
 
 // 木が育ちきるまでに必要な水やり（= 勉強セット）の回数
-export const WATER_TO_COMPLETE = 20;
+export const WATER_TO_COMPLETE = 5; // 水やり5回で満開 → 森に植えられる（1回ごとに1段階育つ）
 
 // 課金画面に表示する値段（本番ではストアの値段を表示する）
 export const PREMIUM_PRICE_LABEL = '¥480';

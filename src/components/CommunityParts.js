@@ -7,14 +7,15 @@ import { Button } from './ui';
 import { colors } from '../lib/theme';
 import { formatMinutes } from '../lib/stats';
 import { deleteMyPost, likePost, myLikedPostIds, myUserId, reportPost, unlikePost } from '../lib/community';
+import { t } from '../lib/i18n';
 
 // 「〇分前」のような表示
 export function timeAgo(iso) {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 60) return 'たった今';
-  if (diff < 3600) return `${Math.floor(diff / 60)}分前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}時間前`;
-  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}日前`;
+  if (diff < 60) return t('たった今', 'just now');
+  if (diff < 3600) return t(`${Math.floor(diff / 60)}分前`, `${Math.floor(diff / 60)}m ago`);
+  if (diff < 86400) return t(`${Math.floor(diff / 3600)}時間前`, `${Math.floor(diff / 3600)}h ago`);
+  if (diff < 86400 * 7) return t(`${Math.floor(diff / 86400)}日前`, `${Math.floor(diff / 86400)}d ago`);
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
@@ -64,13 +65,13 @@ export function PostItem({ post, liked, onToggleLike, onMore, onOpen, showName =
         {onToggleLike && (
           <Pressable onPress={onToggleLike} hitSlop={8} style={styles.action}>
             <Ionicons name={liked ? 'heart' : 'heart-outline'} size={19} color={liked ? '#E5566F' : colors.sub} />
-            <Text style={[styles.actionText, liked && { color: '#E5566F' }]}>{likes > 0 ? likes : 'がんばったね'}</Text>
+            <Text style={[styles.actionText, liked && { color: '#E5566F' }]}>{likes > 0 ? likes : t('がんばったね', 'Nice work')}</Text>
           </Pressable>
         )}
         {onOpen && (
           <Pressable onPress={onOpen} hitSlop={8} style={styles.action}>
             <Ionicons name="chatbubble-outline" size={18} color={colors.sub} />
-            <Text style={styles.actionText}>{post.comment_count > 0 ? post.comment_count : 'コメント'}</Text>
+            <Text style={styles.actionText}>{post.comment_count > 0 ? post.comment_count : t('コメント', 'Comment')}</Text>
           </Pressable>
         )}
       </View>
@@ -110,7 +111,7 @@ export function usePostActions(setPosts) {
     if (post.user_id === me) {
       Alert.alert('自分の投稿', '', [
         {
-          text: '削除する',
+          text: t('削除する', 'Delete'),
           style: 'destructive',
           onPress: () =>
             deleteMyPost(post)
@@ -120,20 +121,20 @@ export function usePostActions(setPosts) {
               })
               .catch(() => Alert.alert('削除できませんでした')),
         },
-        { text: 'キャンセル', style: 'cancel' },
+        { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       ]);
       return;
     }
     Alert.alert(post.nickname, '', [
       {
-        text: 'この投稿を通報',
+        text: t('この投稿を通報', 'Report this post'),
         onPress: () =>
           reportPost(post.id, post.user_id, 'inappropriate')
-            .then(() => Alert.alert('通報しました', '確認して対応します。ありがとうございます'))
+            .then(() => Alert.alert('通報しました', t('確認して対応します。ありがとうございます', 'We will review it. Thank you.')))
             .catch(() => Alert.alert('送れませんでした')),
       },
       {
-        text: 'この人を表示しない',
+        text: t('この人を表示しない', 'Hide this person'),
         style: 'destructive',
         onPress: () => {
           study.blockForest(post.user_id);
@@ -141,7 +142,7 @@ export function usePostActions(setPosts) {
           afterDelete?.();
         },
       },
-      { text: 'キャンセル', style: 'cancel' },
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
     ]);
   };
 
@@ -151,8 +152,8 @@ export function usePostActions(setPosts) {
 export function ErrorBox({ text, onRetry }) {
   return (
     <View style={styles.errorBox}>
-      <Text style={styles.errorText}>読み込めませんでした（{text}）</Text>
-      {onRetry && <Button label="もう一度" size="small" variant="outline" onPress={onRetry} />}
+      <Text style={styles.errorText}>{t('読み込めませんでした', 'Could not load')}（{text}）</Text>
+      {onRetry && <Button label={t('もう一度', 'Try again')} size="small" variant="outline" onPress={onRetry} />}
     </View>
   );
 }

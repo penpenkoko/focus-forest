@@ -6,8 +6,9 @@ import { Button, Card, Chip, Stepper } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { formatClock } from '../../lib/goals';
+import { t } from '../../lib/i18n';
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS = new Proxy([], { get: (_, k) => (t('ja', 'en') === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['日', '月', '火', '水', '木', '金', '土'])[k] });
 
 // 1回分の勉強記録を直す（時間・科目・教材・メモ）
 export default function SessionScreen() {
@@ -22,13 +23,16 @@ export default function SessionScreen() {
   if (!session) {
     return (
       <View style={styles.content}>
-        <Text style={styles.sub}>この記録は見つかりませんでした</Text>
+        <Text style={styles.sub}>{t('この記録は見つかりませんでした', 'This record was not found')}</Text>
       </View>
     );
   }
 
   const d = new Date(session.at);
-  const title = `${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）${session.manual ? '' : ` ${formatClock(d)}`}`;
+  const title = t(
+    `${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）${session.manual ? '' : ` ${formatClock(d)}`}`,
+    `${WEEKDAYS[d.getDay()]}, ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getDate()}${session.manual ? '' : ` ${formatClock(d)}`}`
+  );
   const materials = study.materials.filter((m) => m.subjectId === subjectId);
 
   const save = () => {
@@ -37,10 +41,10 @@ export default function SessionScreen() {
   };
 
   const remove = () => {
-    Alert.alert('この記録を削除しますか？', '', [
-      { text: 'キャンセル', style: 'cancel' },
+    Alert.alert(t('この記録を削除しますか？', 'Delete this record?'), '', [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
-        text: '削除',
+        text: t('削除', 'Delete'),
         style: 'destructive',
         onPress: () => {
           study.removeSession(session.id);
@@ -54,14 +58,14 @@ export default function SessionScreen() {
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title }} />
 
-      <Card title="勉強した時間">
+      <Card title={t('勉強した時間', 'Study time')}>
         <View style={styles.row}>
-          <Text style={styles.sub}>{session.kind === 'stopwatch' ? 'ストップウォッチ' : session.manual ? '手で追加' : 'タイマー'}</Text>
-          <Stepper value={minutes} min={1} max={600} step={5} unit="分" onChange={setMinutes} />
+          <Text style={styles.sub}>{session.kind === 'stopwatch' ? t('ストップウォッチ', 'Stopwatch') : session.kind === 'partial' ? t('タイマー（途中まで）', 'Timer (partial)') : session.manual ? t('手で追加', 'Added manually') : t('タイマー', 'Timer')}</Text>
+          <Stepper value={minutes} min={1} max={600} step={5} unit={t('分', 'min')} onChange={setMinutes} />
         </View>
       </Card>
 
-      <Card title="科目">
+      <Card title={t('科目', 'Subject')}>
         <View style={styles.chips}>
           {study.subjects.map((s) => (
             <Chip
@@ -78,12 +82,12 @@ export default function SessionScreen() {
         </View>
       </Card>
 
-      <Card title="教材">
+      <Card title={t('教材', 'Material')}>
         {materials.length === 0 ? (
-          <Text style={styles.sub}>この科目の教材は登録されていません</Text>
+          <Text style={styles.sub}>{t('この科目の教材は登録されていません', 'No materials for this subject')}</Text>
         ) : (
           <View style={styles.chips}>
-            <Chip label="なし" selected={!materialId} onPress={() => setMaterialId(null)} />
+            <Chip label={t('なし', 'None')} selected={!materialId} onPress={() => setMaterialId(null)} />
             {materials.map((m) => (
               <Chip key={m.id} label={m.name} selected={materialId === m.id} onPress={() => setMaterialId(m.id)} />
             ))}
@@ -91,13 +95,13 @@ export default function SessionScreen() {
         )}
       </Card>
 
-      <Card title="メモ">
-        <Field value={memo} onChangeText={setMemo} placeholder="例：長文読解 2題。単語があいまい" multiline />
+      <Card title={t('メモ', 'Memo')}>
+        <Field value={memo} onChangeText={setMemo} placeholder={t('例：長文読解 2題。単語があいまい', 'e.g. 2 reading passages. Need to review words')} multiline />
       </Card>
 
       <View style={{ gap: 10 }}>
-        <Button label="保存する" icon="checkmark" onPress={save} />
-        <Button label="この記録を削除" variant="outline" color={colors.danger} onPress={remove} />
+        <Button label={t('保存する', 'Save')} icon="checkmark" onPress={save} />
+        <Button label={t('この記録を削除', 'Delete this record')} variant="outline" color={colors.danger} onPress={remove} />
       </View>
     </KeyboardAwareScroll>
   );

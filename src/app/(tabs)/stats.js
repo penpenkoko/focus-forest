@@ -11,6 +11,7 @@ import { BarChart } from '../../components/Charts';
 import { colors, fonts } from '../../lib/theme';
 import { currentStreak, formatHoursShort, lastNDays, longestStreak, minutesBySubject, todayTotals } from '../../lib/stats';
 import { BADGES, earnedBadgeIds } from '../../lib/badges';
+import { t } from '../../lib/i18n';
 
 export default function StatsScreen() {
   const study = useStudy();
@@ -31,14 +32,14 @@ export default function StatsScreen() {
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
-      <ScreenHeader title="目標・記録" subtitle="目標の進み具合と、これまでの勉強" />
+      <ScreenHeader title={t('目標・記録', 'Goals & records')} subtitle={t('目標の進み具合と、これまでの勉強', 'Your goal progress and study history')} />
       <Segment
         value={section}
         onChange={setSection}
         options={[
-          ['goal', '目標'],
-          ['log', '記録'],
-          ['analysis', '分析'],
+          ['goal', t('目標', 'Goals')],
+          ['log', t('記録', 'Log')],
+          ['analysis', t('分析', 'Insights')],
         ]}
       />
 
@@ -63,18 +64,18 @@ export default function StatsScreen() {
       <WeekReportCard />
 
       <View style={styles.tiles}>
-        <Tile emoji="⏱️" label="今日" value={formatHoursShort(today.minutes)} />
-        <Tile emoji="🔥" label="連続" value={`${currentStreak(sessions)}日`} />
-        <Tile emoji="🏅" label="最長連続" value={`${longestStreak(sessions)}日`} />
-        <Tile emoji="📚" label="合計" value={formatHoursShort(totalMinutes)} />
+        <Tile emoji="⏱️" label={t('今日', 'Today')} value={formatHoursShort(today.minutes)} />
+        <Tile emoji="🔥" label={t('連続', 'Streak')} value={t(`${currentStreak(sessions)}日`, `${currentStreak(sessions)} d`)} />
+        <Tile emoji="🏅" label={t('最長連続', 'Best streak')} value={t(`${longestStreak(sessions)}日`, `${longestStreak(sessions)} d`)} />
+        <Tile emoji="📚" label={t('合計', 'Total')} value={formatHoursShort(totalMinutes)} />
       </View>
 
       <Card
-        title="📊 勉強時間"
+        title={t('📊 勉強時間', '📊 Study time')}
         right={
           <View style={styles.toggle}>
-            <Chip label="7日" selected={range === 7} onPress={() => selectRange(7)} />
-            <Chip label="30日" selected={range === 30} locked={!premium} onPress={() => selectRange(30)} />
+            <Chip label={t('7日', '7 days')} selected={range === 7} onPress={() => selectRange(7)} />
+            <Chip label={t('30日', '30 days')} selected={range === 30} locked={!premium} onPress={() => selectRange(30)} />
           </View>
         }
       >
@@ -82,11 +83,11 @@ export default function StatsScreen() {
       </Card>
 
       <Card
-        title="📚 科目別"
+        title={t('📚 科目別', '📚 By subject')}
         right={
           <View style={styles.toggle}>
-            <Chip label="7日" selected={subjectRange === 7} onPress={() => setSubjectRange(7)} />
-            <Chip label="全期間" selected={subjectRange === 0} onPress={() => setSubjectRange(0)} />
+            <Chip label={t('7日', '7 days')} selected={subjectRange === 7} onPress={() => setSubjectRange(7)} />
+            <Chip label={t('全期間', 'All time')} selected={subjectRange === 0} onPress={() => setSubjectRange(0)} />
           </View>
         }
       >
@@ -94,7 +95,7 @@ export default function StatsScreen() {
       </Card>
 
 
-      <Card title={`🏅 バッジ  ${earned.length} / ${BADGES.length}`}>
+      <Card title={t(`🏅 バッジ  ${earned.length} / ${BADGES.length}`, `🏅 Badges  ${earned.length} / ${BADGES.length}`)}>
         <View style={styles.badges}>
           {BADGES.map((b) => {
             const got = earned.includes(b.id);

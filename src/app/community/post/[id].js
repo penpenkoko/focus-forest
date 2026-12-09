@@ -7,6 +7,7 @@ import { ErrorBox, PostItem, timeAgo, usePostActions } from '../../../components
 import { Field, KeyboardAwareScroll } from '../../../components/KeyboardAware';
 import { colors } from '../../../lib/theme';
 import { addComment, authErrorText, checkPostText, deleteComment, getPost, listenComments } from '../../../lib/community';
+import { t } from '../../../lib/i18n';
 
 // 投稿の詳しい画面とコメント
 export default function PostScreen() {
@@ -49,9 +50,9 @@ export default function PostScreen() {
 
   const removeComment = (c) => {
     Alert.alert('このコメントを消しますか？', '', [
-      { text: 'キャンセル', style: 'cancel' },
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
-        text: '消す',
+        text: t('消す', 'Delete'),
         style: 'destructive',
         onPress: () => deleteComment(id, c.id).catch(() => Alert.alert('消せませんでした')),
       },
@@ -60,7 +61,7 @@ export default function PostScreen() {
 
   if (error) return <ErrorBox text={error} />;
   if (post === undefined) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.accent} />;
-  if (post === null) return <ErrorBox text="この投稿は消されました" />;
+  if (post === null) return <ErrorBox text={t('この投稿は消されました', 'This post was deleted')} />;
 
   const shown = comments.filter((c) => !blocked.includes(c.user_id));
 
@@ -73,8 +74,8 @@ export default function PostScreen() {
         onMore={() => more(post, () => router.back())}
       />
 
-      <Text style={styles.section}>コメント {shown.length > 0 ? shown.length : ''}</Text>
-      {shown.length === 0 && <Text style={styles.empty}>はじめてのコメントで応援しよう</Text>}
+      <Text style={styles.section}>{t('コメント', 'Comments')} {shown.length > 0 ? shown.length : ''}</Text>
+      {shown.length === 0 && <Text style={styles.empty}>{t('はじめてのコメントで応援しよう', 'Cheer them on with the first comment')}</Text>}
       {shown.map((c) => (
         <View key={c.id} style={styles.comment}>
           <View style={styles.commentHead}>
@@ -97,7 +98,7 @@ export default function PostScreen() {
         <Field
           value={text}
           onChangeText={setText}
-          placeholder="応援のコメント（200文字まで）"
+          placeholder={t('応援のコメント（200文字まで）', 'A cheering comment (up to 200 characters)')}
           maxLength={200}
           style={{ flex: 1 }}
           returnKeyType="send"

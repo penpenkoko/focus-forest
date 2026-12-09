@@ -6,13 +6,15 @@ import { Button } from '../components/ui';
 import { colors } from '../lib/theme';
 import { PREMIUM_PRICE_LABEL } from '../lib/config';
 import { IS_TEST_PURCHASE, getPremiumPrice, purchasePremium, restorePurchases } from '../lib/purchases';
+import { t } from '../lib/i18n';
 
 const FEATURES = [
-  { emoji: '🌸', title: '4種類の木が育てられる', desc: 'もみの木・さくら・もみじ・ヤシの木' },
-  { emoji: '⏱️', title: 'タイマーの時間を自由に設定', desc: '集中・休憩・長い休憩を好きな長さに' },
-  { emoji: '📚', title: '科目を何個でも追加', desc: '無料版は3つまで' },
-  { emoji: '📊', title: '30日間のグラフ', desc: '1か月の勉強の流れがわかる' },
-  { emoji: '💚', title: '開発の応援', desc: 'アプリの改善に使わせていただきます' },
+  { emoji: '📱', get title() { return t('ホーム画面のウィジェット', 'Home screen widgets'); }, get desc() { return t('「わたしの森」と「タイマー」のウィジェットで、森と勉強をひと目で', 'See your forest and study progress at a glance with the "My forest" and "Timer" widgets'); } },
+  { emoji: '🌻', get title() { return t('すべての種がすぐに育てられる', 'Grow every seed right away'); }, get desc() { return t('ひまわり・バラ・コスモス・ユリ・さくらなど、植えた数を待たずに解放', 'Unlock sunflowers, roses, cosmos, lilies, cherry trees and more without waiting'); } },
+  { emoji: '⏱️', get title() { return t('タイマーの時間を自由に設定', 'Set your own timer lengths'); }, get desc() { return t('集中・休憩・長い休憩を好きな長さに', 'Choose any length for focus, break and long break'); } },
+  { emoji: '📚', get title() { return t('科目を何個でも追加', 'Unlimited subjects'); }, get desc() { return t('無料版は3つまで', 'Free version: up to 3'); } },
+  { emoji: '📊', get title() { return t('30日間のグラフ', '30-day chart'); }, get desc() { return t('1か月の勉強の流れがわかる', 'See how your study went over a month'); } },
+  { emoji: '💚', get title() { return t('開発の応援', 'Support development'); }, get desc() { return t('アプリの改善に使わせていただきます', 'It helps us keep improving the app'); } },
 ];
 
 export default function PremiumScreen() {
@@ -30,12 +32,12 @@ export default function PremiumScreen() {
     try {
       if (await purchasePremium()) {
         setPremium(true);
-        Alert.alert('ありがとうございます！🎉', 'プレミアム機能が使えるようになりました', [
+        Alert.alert(t('ありがとうございます！🎉', 'Thank you! 🎉'), t('プレミアム機能が使えるようになりました', 'Premium features are now unlocked'), [
           { text: 'OK', onPress: () => router.back() },
         ]);
       }
     } catch (e) {
-      Alert.alert('購入できませんでした', e.message);
+      Alert.alert(t('購入できませんでした', 'Purchase failed'), e.message);
     } finally {
       setBusy(false);
     }
@@ -46,9 +48,9 @@ export default function PremiumScreen() {
     try {
       const ok = await restorePurchases();
       if (ok) setPremium(true);
-      Alert.alert(ok ? '購入を復元しました' : '復元できる購入はありませんでした');
+      Alert.alert(ok ? t('購入を復元しました', 'Purchase restored') : t('復元できる購入はありませんでした', 'No purchase to restore'));
     } catch (e) {
-      Alert.alert('復元できませんでした', e.message);
+      Alert.alert(t('復元できませんでした', 'Restore failed'), e.message);
     } finally {
       setBusy(false);
     }
@@ -57,14 +59,14 @@ export default function PremiumScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.hero}>
-        <Text style={styles.heroEmoji}>🌲🌸🍁🌴</Text>
-        <Text style={styles.heroTitle}>プレミアム</Text>
-        <Text style={styles.heroSub}>一度の購入で、ずっと使えます</Text>
+        <Text style={styles.heroEmoji}>🌷🌻🌹🌳</Text>
+        <Text style={styles.heroTitle}>{t('プレミアム', 'Premium')}</Text>
+        <Text style={styles.heroSub}>{t('一度の購入で、ずっと使えます', 'Buy once, use forever')}</Text>
       </View>
 
       {IS_TEST_PURCHASE && (
         <View style={styles.testNotice}>
-          <Text style={styles.testText}>🧪 テストモード：実際にはお金はかかりません</Text>
+          <Text style={styles.testText}>{t('🧪 テストモード：実際にはお金はかかりません', '🧪 Test mode: you will not be charged')}</Text>
         </View>
       )}
 
@@ -81,19 +83,19 @@ export default function PremiumScreen() {
       </View>
 
       {premium ? (
-        <Text style={styles.owned}>✅ プレミアムを利用中です。ありがとうございます！</Text>
+        <Text style={styles.owned}>{t('✅ プレミアムを利用中です。ありがとうございます！', '✅ You have Premium. Thank you!')}</Text>
       ) : (
         <>
           {busy ? (
             <ActivityIndicator size="large" color={colors.premium} style={{ marginVertical: 16 }} />
           ) : (
-            <Button label={`${price}で購入（買い切り）`} icon="star" color={colors.premium} onPress={buy} />
+            <Button label={t(`${price}で購入（買い切り）`, `Buy for ${price} (one-time)`)} icon="star" color={colors.premium} onPress={buy} />
           )}
           <Pressable onPress={restore} disabled={busy} style={styles.restore}>
-            <Text style={styles.restoreText}>以前に購入した方はこちら（購入を復元）</Text>
+            <Text style={styles.restoreText}>{t('以前に購入した方はこちら（購入を復元）', 'Already purchased? Restore purchase')}</Text>
           </Pressable>
           <Text style={styles.note}>
-            お支払いはApple IDに請求されます。買い切りのため、自動更新はありません。
+            {t('お支払いはApple IDに請求されます。買い切りのため、自動更新はありません。', 'Payment is charged to your Apple ID. One-time purchase, no auto-renewal.')}
           </Text>
         </>
       )}

@@ -6,12 +6,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStudy } from '../../state/StudyContext';
 import TreeView from '../../components/TreeView';
 import ProgressRing from '../../components/ProgressRing';
+import GrowthPath from '../../components/GrowthPath';
+import TimerBackdrop from '../../components/TimerBackdrop';
+import SoundSheet from '../../components/SoundSheet';
+import { getFocusSound } from '../../lib/sounds';
 import { Chip } from '../../components/ui';
 import { colors, fonts, MODES } from '../../lib/theme';
-import { WATER_TO_COMPLETE } from '../../lib/config';
-import { getNextStage, getStage, isTreeComplete, waterUntilNextStage } from '../../lib/treeStages';
+import { isTreeComplete } from '../../lib/treeStages';
 import { todayTotals } from '../../lib/stats';
 import { formatClock } from '../../lib/goals';
+import { t } from '../../lib/i18n';
 
 export default function TimerScreen() {
   const study = useStudy();
@@ -19,14 +23,13 @@ export default function TimerScreen() {
   const treeRef = useRef(null);
   const insets = useSafeAreaInsets();
   const [middleHeight, setMiddleHeight] = useState(0);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const sound = getFocusSound(settings.focusSound);
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
 
   const mode = MODES[timer.mode];
   const today = todayTotals(study.sessions);
-  const stage = getStage(tree.water, tree.type);
-  const nextStage = getNextStage(tree.water, tree.type);
-  const untilNext = waterUntilNextStage(tree.water);
   const treeComplete = isTreeComplete(tree.water);
   const isWork = timer.mode === 'work';
   const running = timer.status === 'running';
@@ -65,18 +68,38 @@ export default function TimerScreen() {
       const waters = Math.floor(minutes / settings.workMinutes);
       if (waters > 0) treeRef.current?.playWater();
       Alert.alert(
-        `${minutes}分を記録しました`,
-        waters > 0 ? `木に${waters}回水やりしました` : `${settings.workMinutes}分ごとに木に水やりできます`
+        t(`${minutes}分を記録しました`, `Recorded ${minutes} min`),
+        waters > 0
+          ? t(`花に${waters}回水やりしました`, `Watered your plant ${waters} times`)
+          : t(`${settings.workMinutes}分ごとに花に水やりできます`, `You can water your plant every ${settings.workMinutes} min`)
       );
     } else if (before > 0) {
-      Alert.alert('1分未満は記録されません');
+      Alert.alert(t('1分未満は記録されません', 'Less than 1 minute is not recorded'));
     }
+  };
+
+  // 集中を途中で終えて、そこまでを記録する
+  const finishEarly = () => {
+    Alert.alert(
+      t('ここで終わりにしますか？', 'Finish this set now?'),
+      t('ここまでの時間を記録します（水やりは、セットを最後までやったときだけです）', 'The time so far will be recorded (watering only happens when you finish the full set)'),
+      [
+        { text: t('つづける', 'Keep going'), style: 'cancel' },
+        {
+          text: t('記録して終わる', 'Record and finish'),
+          onPress: () => {
+            const minutes = study.finishEarly();
+            Alert.alert(minutes > 0 ? t(`${minutes}分を記録しました`, `Recorded ${minutes} min`) : t('1分未満は記録されません', 'Less than 1 minute is not recorded'));
+          },
+        },
+      ]
+    );
   };
 
   const setStyle = (style) => {
     if (style === settings.timerStyle) return;
     if (!canChangeStyle) {
-      Alert.alert('計測中は切りかえられません', 'リセットか記録をしてから切りかえてください');
+      Alert.alert(t('計測中は切りかえられません', "Can't switch while timing"), t('リセットか記録をしてから切りかえてください', 'Reset or record first, then switch'));
       return;
     }
     study.updateSettings({ timerStyle: style });
@@ -84,71 +107,98 @@ export default function TimerScreen() {
 
   // 真ん中の大きなボタン
   let main;
-  if (isStopwatch) {
+  if (isStopwatch && treeComplete && !swActive) {
+    main = { icon: 'leaf', color: colors.accent, label: t('森に植える', 'Plant it'), onPress: study.plantTree };
+  } else if (isStopwatch) {
     main = swRunning
-      ? { icon: 'pause', color: colors.accent, label: '一時停止', onPress: study.stopwatchPause }
-      : { icon: 'play', color: colors.accent, label: swActive ? '再開' : 'スタート', onPress: study.stopwatchStart };
-  } else if (needsWater) main = { icon: 'water', color: colors.water, label: '水やりする', onPress: giveWater };
+      ? { icon: 'pause', color: colors.accent, label: t('一時停止', 'Pause'), onPress: study.stopwatchPause }
+      : { icon: 'play', color: colors.accent, label: swActive ? t('再開', 'Resume') : t('スタート', 'Start'), onPress: study.stopwatchStart };
+  } else if (needsWater) main = { icon: 'water', color: colors.water, label: t('水やりする', 'Water'), onPress: giveWater };
   else if (treeComplete && isWork && !running && !paused)
-    main = { icon: 'leaf', color: colors.break, label: '森に植える', onPress: study.plantTree };
-  else if (running) main = { icon: 'pause', color: mode.color, label: '一時停止', onPress: study.pause };
-  else main = { icon: 'play', color: mode.color, label: paused ? '再開' : isWork ? 'スタート' : '休憩スタート', onPress: study.start };
+    main = { icon: 'leaf', color: colors.accent, label: t('森に植える', 'Plant it'), onPress: study.plantTree };
+  else if (running) main = { icon: 'pause', color: mode.color, label: t('一時停止', 'Pause'), onPress: study.pause };
+  else main = { icon: 'play', color: mode.color, label: paused ? t('再開', 'Resume') : isWork ? t('スタート', 'Start') : t('休憩スタート', 'Start break'), onPress: study.start };
 
   // 時間の下の小さな文字
   let sub;
   if (isStopwatch) {
     const left = Math.ceil((setSeconds - (swElapsed % setSeconds)) / 60);
-    if (swRunning) sub = `あと${left}分で水やり1回`;
-    else if (swActive) sub = '一時停止中';
-    else sub = '好きなだけ測れます';
-  } else if (needsWater) sub = '時間になりました！';
-  else if (running) sub = `${formatClock(new Date(timer.endAt))} に終了`;
-  else if (paused) sub = '一時停止中';
-  else sub = `${Math.round(totalSeconds / 60)}分 ${mode.short}`;
+    if (swRunning) sub = t(`あと${left}分で水やり1回`, `${left} min to next watering`);
+    else if (swActive) sub = t('一時停止中', 'Paused');
+    else sub = t('好きなだけ測れます', 'Time as long as you like');
+  } else if (needsWater) sub = t('時間になりました！', "Time's up!");
+  else if (running) sub = t(`${formatClock(new Date(timer.endAt))} に終了`, `Ends at ${formatClock(new Date(timer.endAt))}`);
+  else if (paused) sub = t('一時停止中', 'Paused');
+  else sub = t(`${Math.round(totalSeconds / 60)}分 ${mode.short}`, `${Math.round(totalSeconds / 60)} min ${mode.short}`);
 
   // 長い休憩まであと何セットか（集中中はいまのセットもふくめて数える）
   const setsLeft = settings.setsBeforeLongBreak - (timer.cycle % settings.setsBeforeLongBreak);
   let cycleText = null;
   if (isStopwatch) {
-    cycleText = `${settings.workMinutes}分ごとに木に水やり`;
+    cycleText = t(`${settings.workMinutes}分ごとに花に水やり`, `Water your plant every ${settings.workMinutes} min`);
   } else if (timer.mode !== 'longBreak') {
-    cycleText = setsLeft === 1 && isWork ? 'このセットのあとは長い休憩' : `あと${setsLeft}セットで長い休憩`;
+    cycleText = setsLeft === 1 && isWork ? t('このセットのあとは長い休憩', 'Long break after this set') : t(`あと${setsLeft}セットで長い休憩`, `${setsLeft} sets until a long break`);
   }
+
+  // 背景：集中はみどり、休憩は水色、長い休憩はむらさき（ストップウォッチは集中と同じ）
+  const bgMode = isStopwatch ? MODES.work : mode;
+  const bg = bgMode.sky[1];
+  const watermark = <TimerBackdrop mode={bgMode} width={width} height={height} />;
+  const ringColor = isStopwatch ? colors.accent : mode.color;
 
   // モード名と「あと○セットで長い休憩」（縦・横で共通）
   const modeInfo = (
     <View style={[styles.heroTop, landscape && styles.heroTopRow]}>
-      <View style={styles.modeRow}>
-        <View style={[styles.modeDot, { backgroundColor: isStopwatch ? colors.accent : mode.color }]} />
-        <Text style={[styles.modeText, { color: isStopwatch ? colors.accent : mode.color }]}>
-          {isStopwatch ? '計測' : mode.label}
-        </Text>
+      {/* いまのモードを大きく表示（色と絵で、ぱっと見てわかる） */}
+      <View style={styles.modePill}>
+        <View style={[styles.liveDot, { backgroundColor: ringColor, opacity: running || swRunning ? 1 : 0.35 }]} />
+        <Text style={[styles.modePillText, { color: ringColor }]}>{isStopwatch ? t('計測', 'Stopwatch') : mode.banner}</Text>
       </View>
-      {cycleText && <Text style={styles.cycleText}>{cycleText}</Text>}
+      {cycleText && (landscape || height >= 760) && <Text style={styles.cycleText}>{cycleText}</Text>}
     </View>
   );
 
   // リセット・メイン・スキップのボタン（縦・横で共通）
   const controls = isStopwatch ? (
     <View style={[styles.controls, landscape && { marginTop: 6, width: 340 }]}>
-      <CircleButton icon="refresh" label="リセット" onPress={study.stopwatchReset} disabled={!swActive || swRunning} />
+      <CircleButton icon="refresh" label={t('リセット', 'Reset')} onPress={study.stopwatchReset} disabled={!swActive || swRunning} />
       <MainButton {...main} />
-      <CircleButton icon="checkmark" label="記録する" onPress={finishStopwatch} disabled={swElapsed < 60} />
+      <CircleButton icon="checkmark" label={t('記録する', 'Record')} onPress={finishStopwatch} disabled={swElapsed < 60} />
     </View>
   ) : (
     <View style={[styles.controls, landscape && { marginTop: 6, width: 340 }]}>
-      <CircleButton icon="refresh" label="リセット" onPress={study.reset} disabled={!(running || paused)} />
+      <CircleButton icon="refresh" label={t('リセット', 'Reset')} onPress={study.reset} disabled={!(running || paused)} />
       <MainButton {...main} />
-      <CircleButton
-        icon="play-skip-forward"
-        label="スキップ"
-        onPress={study.skipBreak}
-        disabled={isWork || needsWater}
-      />
+      {isWork && (running || paused) ? (
+        <CircleButton icon="stop" label={t('終了', 'Finish')} onPress={finishEarly} />
+      ) : (
+        <CircleButton
+          icon="play-skip-forward"
+          label={t('スキップ', 'Skip')}
+          onPress={study.skipBreak}
+          disabled={isWork || needsWater}
+        />
+      )}
     </View>
   );
 
   const shownSeconds = isStopwatch ? swElapsed : remaining;
+
+  // 時間の下の文字。タイマーが動いているときは「+5分」ボタンもならべる
+  const subLine = (
+    <View style={styles.subLine}>
+      <Text style={[styles.timeSub, { color: ringColor }]} numberOfLines={1}>
+        {sub}
+      </Text>
+      {!isStopwatch && (running || paused) && (
+        <Pressable onPress={() => study.extendTimer(5)} hitSlop={8} style={({ pressed }) => [styles.extend, { borderColor: ringColor }, pressed && { opacity: 0.6 }]}>
+          <Text style={[styles.extendText, { color: ringColor }]}>{t('+5分', '+5 min')}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
+  const ringProps = { color: ringColor, trackColor: colors.track };
 
   const debugLink = __DEV__ && !needsWater && !isStopwatch && (
     <Pressable onPress={study.debugFinishSoon}>
@@ -166,7 +216,7 @@ export default function TimerScreen() {
         style={[
           styles.landscape,
           {
-            backgroundColor: mode.tint,
+            backgroundColor: bg,
             paddingLeft: insets.left + 24,
             paddingRight: insets.right + 24,
             paddingTop: insets.top + 12,
@@ -174,15 +224,16 @@ export default function TimerScreen() {
           },
         ]}
       >
-        <ProgressRing size={ring} stroke={8} progress={progress} color={mode.color} trackColor={mode.soft}>
-          <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
-            <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
+        {watermark}
+        <ProgressRing size={ring} stroke={6} progress={progress} {...ringProps}>
+          <View style={[styles.ringInner, { width: ring - 56, height: ring - 56 }]}>
+            <TreeView ref={treeRef} water={tree.water} type={tree.type} color={tree.color} scale={ring / 280} />
           </View>
         </ProgressRing>
         <View style={styles.landscapeRight}>
           {modeInfo}
           <TimeDigits seconds={shownSeconds} color={colors.text} size={bigDigits} />
-          <Text style={[styles.timeSub, { color: mode.color }]}>{sub}</Text>
+          {subLine}
           {controls}
           {debugLink}
         </View>
@@ -193,19 +244,22 @@ export default function TimerScreen() {
   // ---- 縦向き：スクロールしない1画面。必要なものだけ ----
   // 真ん中の空きの高さに、輪・残り時間・その下の文字がちょうど収まる大きさを計算する
   // （文字の高さはフォントの大きさのおよそ1.4倍。余白とその下の小さな文字のぶんも確保）
-  const digits = Math.max(34, Math.min(digitSize, Math.floor(middleHeight * 0.15)));
+  // 真ん中の高さがまだ測れていないときは、画面の高さからおおよそで決める（表示が消えないように）
+  const middle = middleHeight || Math.round(height * 0.48);
+  const digits = Math.max(34, Math.min(digitSize, Math.floor(middle * 0.15)));
   const textBlock = Math.ceil(digits * 1.4) + 50;
   const ringMax = Math.min(width - 72, 300);
-  const ring = Math.min(ringMax, middleHeight - textBlock - 12);
+  const ring = Math.min(ringMax, middle - textBlock - 12);
   // 小さすぎる画面では輪を出さず、残り時間だけ見せる（重なり防止）
-  const showRing = ring >= 90;
+  const showRing = ring >= 80;
   return (
-    <View style={[styles.screen, { backgroundColor: mode.tint, paddingTop: insets.top + 8 }]}>
+    <View style={[styles.screen, { backgroundColor: bg, paddingTop: insets.top + 8 }]}>
+      {watermark}
       <View style={styles.topBar}>
         <View style={styles.segment}>
           {[
-            ['pomodoro', 'ポモドーロ'],
-            ['stopwatch', 'ストップウォッチ'],
+            ['pomodoro', t('ポモドーロ', 'Pomodoro')],
+            ['stopwatch', t('ストップウォッチ', 'Stopwatch')],
           ].map(([key, label]) => {
             const on = settings.timerStyle === key;
             return (
@@ -222,13 +276,23 @@ export default function TimerScreen() {
             );
           })}
         </View>
-        <View style={styles.todayPill}>
-          <Text style={styles.todayText} numberOfLines={1}>
-            {goalDone ? '達成 ' : '今日 '}<Text style={styles.todayNum}>{today.sets}</Text>
-            <Text style={styles.todayGoal}>/{settings.dailyGoal}</Text>
-          </Text>
+        <View style={styles.topRight}>
+          <Pressable
+            onPress={() => setSoundOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.soundBtn, sound.id !== 'none' && styles.soundOn, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name={sound.id === 'none' ? 'musical-notes-outline' : sound.icon} size={17} color={sound.id === 'none' ? colors.sub : '#fff'} />
+          </Pressable>
+          <View style={[styles.todayPill, goalDone && styles.todayDone]}>
+            <Text style={[styles.todayText, goalDone && { color: '#fff' }]} numberOfLines={1}>
+              {goalDone ? t('達成 ', 'Done ') : t('今日 ', 'Today ')}<Text style={[styles.todayNum, goalDone && { color: '#fff' }]}>{today.sets}</Text>
+              <Text style={[styles.todayGoal, goalDone && { color: 'rgba(255,255,255,0.8)' }]}>/{settings.dailyGoal}</Text>
+            </Text>
+          </View>
         </View>
       </View>
+      <SoundSheet visible={soundOpen} onClose={() => setSoundOpen(false)} />
 
       <View style={styles.subjectsSlot}>
         {(isWork || isStopwatch) && (
@@ -256,7 +320,7 @@ export default function TimerScreen() {
         >
           <Ionicons name="book-outline" size={15} color={colors.sub} />
           <Text style={styles.materialText} numberOfLines={1}>
-            {material ? material.name : '教材を選ぶ'}
+            {material ? material.name : t('教材を選ぶ', 'Choose material')}
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.faint} />
         </Pressable>
@@ -265,37 +329,42 @@ export default function TimerScreen() {
       {modeInfo}
 
       <View
-        style={[styles.middle, !middleHeight && { opacity: 0 }]}
+        style={styles.middle}
         onLayout={(e) => setMiddleHeight(Math.round(e.nativeEvent.layout.height))}
       >
         {showRing && (
-          <ProgressRing size={ring} stroke={8} progress={progress} color={mode.color} trackColor={mode.soft}>
-            <View style={[styles.ringInner, { width: ring - 40, height: ring - 40 }]}>
-              <TreeView ref={treeRef} water={tree.water} type={tree.type} scale={ring / 260} />
+          <ProgressRing size={ring} stroke={6} progress={progress} {...ringProps}>
+            <View style={[styles.ringInner, { width: ring - 56, height: ring - 56 }]}>
+              <TreeView ref={treeRef} water={tree.water} type={tree.type} color={tree.color} scale={ring / 280} />
             </View>
           </ProgressRing>
         )}
         <TimeDigits seconds={shownSeconds} color={colors.text} size={digits} />
-        <Text style={[styles.timeSub, { color: mode.color }]} numberOfLines={1}>
-          {sub}
-        </Text>
+        {subLine}
       </View>
 
       {controls}
 
-      {study.sessions.length === 0 && timer.status === 'idle' && !swActive ? (
+      {study.sessions.length === 0 && timer.status === 'idle' && !swActive && (
         // はじめて使う人への案内
         <Text style={styles.firstHint}>
           {isStopwatch
-            ? `▶で計測スタート。${settings.workMinutes}分ごとに木に水やりできます`
-            : `▶を押すと${settings.workMinutes}分の集中が始まります。終わったら木に水やり`}
+            ? t(`▶で計測スタート。${settings.workMinutes}分ごとに花に水やりできます`, `Press ▶ to start. Water your plant every ${settings.workMinutes} min`)
+            : t(`▶を押すと${settings.workMinutes}分の集中が始まります。終わったら花に水やり`, `Press ▶ to focus for ${settings.workMinutes} min, then water your plant`)}
         </Text>
-      ) : (
-      <Text style={styles.treeLine} numberOfLines={1}>
-        {stage.name} · 水やり {tree.water}/{WATER_TO_COMPLETE}
-        {nextStage ? ` · 次の成長まであと${untilNext}回` : ' · 森に植えられます'}
-      </Text>
       )}
+      {/* 植物がいまどの段階か、ひと目でわかる成長のみちのり */}
+      <View style={{ marginTop: 10 }}>
+        <GrowthPath
+          water={tree.water}
+          type={tree.type}
+          color={tree.color}
+          width={Math.min(width - 32, 460)}
+          compact={height < 760}
+          onPress={() => router.push(tree.water === 0 ? '/seeds' : '/zukan')}
+          onPlant={study.plantTree}
+        />
+      </View>
       {debugLink}
     </View>
   );
@@ -325,12 +394,12 @@ function MainButton({ icon, color, label, onPress }) {
       <View style={styles.buttonSlot}>
         <Pressable
           onPress={onPress}
-          style={({ pressed }) => [styles.mainBtn, { backgroundColor: color, shadowColor: color }, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.mainBtn, { backgroundColor: color }, pressed && styles.pressed]}
         >
           <Ionicons name={icon} size={38} color="#fff" style={icon === 'play' && { marginLeft: 5 }} />
         </Pressable>
       </View>
-      <Text style={[styles.buttonLabel, { color: colors.text, fontWeight: '800' }]} numberOfLines={1}>
+      <Text style={[styles.buttonLabel, { color: colors.text }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -390,10 +459,6 @@ const styles = StyleSheet.create({
   },
   segmentOn: {
     backgroundColor: colors.card,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
   },
   segmentText: {
     fontSize: 13,
@@ -417,12 +482,48 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flexShrink: 1,
   },
+  topRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  soundBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.track,
+  },
+  soundOn: {
+    backgroundColor: colors.accent,
+  },
   todayPill: {
     flexShrink: 0,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.track,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 5,
+  },
+  todayDone: {
+    backgroundColor: colors.accent,
+  },
+  subLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
+  extend: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+  },
+  extendText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   todayText: {
     fontSize: 13,
@@ -492,6 +593,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  modeIcon: {
+    fontSize: 16,
+  },
+  modePillText: {
+    fontWeight: '700',
+    fontSize: 15,
+    letterSpacing: 1,
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  mark: {
+    position: 'absolute',
+    fontSize: 150,
+    opacity: 0.07,
+  },
+  markTop: {
+    top: 70,
+    right: -30,
+    transform: [{ rotate: '12deg' }],
+  },
+  markBottom: {
+    bottom: 120,
+    left: -40,
+    transform: [{ rotate: '-14deg' }],
+  },
   modeDot: {
     width: 8,
     height: 8,
@@ -509,7 +643,6 @@ const styles = StyleSheet.create({
   },
   ringInner: {
     borderRadius: 999,
-    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 8,
@@ -530,7 +663,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 15,
     fontWeight: '700',
-    marginTop: 2,
   },
   controls: {
     flexDirection: 'row',
@@ -547,20 +679,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mainBtn: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
   },
   circleBtn: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.track,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -7,6 +7,7 @@ import { Button, Card, Row, Stepper } from '../components/ui';
 import { Field, KeyboardAwareScroll } from '../components/KeyboardAware';
 import { colors } from '../lib/theme';
 import { dayKey } from '../lib/stats';
+import { t } from '../lib/i18n';
 
 export default function ExamScreen() {
   const { exam, setExam } = useStudy();
@@ -21,7 +22,7 @@ export default function ExamScreen() {
 
   const save = () => {
     setExam({
-      name: name.trim() || '試験',
+      name: name.trim() || t('試験', 'Exam'),
       date: dayKey(date),
       targetHours,
       // 目標時間は、この日からの勉強時間で数える
@@ -31,10 +32,10 @@ export default function ExamScreen() {
   };
 
   const remove = () => {
-    Alert.alert('目標日を削除しますか？', '', [
-      { text: 'キャンセル', style: 'cancel' },
+    Alert.alert(t('目標日を削除しますか？', 'Delete this goal date?'), '', [
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
-        text: '削除',
+        text: t('削除', 'Delete'),
         style: 'destructive',
         onPress: () => {
           setExam(null);
@@ -46,16 +47,16 @@ export default function ExamScreen() {
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>
-      <Card title="名前">
+      <Card title={t('名前', 'Name')}>
         <Field
           value={name}
           onChangeText={setName}
-          placeholder="例：英検2級、期末テスト"
+          placeholder={t('例：英検2級、期末テスト', 'e.g. Final exam, TOEFL')}
           returnKeyType="done"
         />
       </Card>
 
-      <Card title="日付">
+      <Card title={t('日付', 'Date')}>
         <DateTimePicker
           value={date}
           mode="date"
@@ -67,21 +68,21 @@ export default function ExamScreen() {
         />
       </Card>
 
-      <Card title="目標の勉強時間">
+      <Card title={t('目標の勉強時間', 'Target study time')}>
         <Row
-          label="本番までに"
-          right={<Stepper value={targetHours} min={1} max={500} step={5} unit="時間" onChange={setTargetHours} />}
+          label={t('本番までに', 'By the big day')}
+          right={<Stepper value={targetHours} min={1} max={500} step={5} unit={t('時間', 'h')} onChange={setTargetHours} />}
           last
         />
         <Text style={styles.hint}>
-          {exam ? `${exam.startDate} からの勉強時間で数えます` : '今日からの勉強時間で数えます'}
+          {exam ? t(`${exam.startDate} からの勉強時間で数えます`, `Counting study time from ${exam.startDate}`) : t('今日からの勉強時間で数えます', 'Counting study time from today')}
         </Text>
       </Card>
 
-      <Button label="保存する" icon="checkmark" color={colors.break} onPress={save} />
+      <Button label={t('保存する', 'Save')} icon="checkmark" color={colors.break} onPress={save} />
       {exam && (
         <Text style={styles.delete} onPress={remove}>
-          この目標日を削除する
+          {t('この目標日を削除する', 'Delete this goal date')}
         </Text>
       )}
     </KeyboardAwareScroll>

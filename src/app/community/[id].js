@@ -11,6 +11,8 @@ import { colors, fonts } from '../../lib/theme';
 import { formatHoursShort } from '../../lib/stats';
 import { getStage, getTreeType } from '../../lib/treeStages';
 import { getForest, listTimeline, myUserId, reportForest } from '../../lib/community';
+import { t } from '../../lib/i18n';
+import { WATER_TO_COMPLETE } from '../../lib/config';
 
 // ほかの人の森（見るだけ。木をタップすると揺れる）
 export default function OtherForestScreen() {
@@ -41,21 +43,21 @@ export default function OtherForestScreen() {
   const more = () => {
     Alert.alert(forest?.nickname ?? '', '', [
       {
-        text: 'この森を通報',
+        text: t('この森を通報', 'Report this forest'),
         onPress: () =>
           reportForest(id, 'inappropriate')
-            .then(() => Alert.alert('通報しました', '確認して対応します。ありがとうございます'))
+            .then(() => Alert.alert('通報しました', t('確認して対応します。ありがとうございます', 'We will review it. Thank you.')))
             .catch(() => Alert.alert('送れませんでした')),
       },
       {
-        text: 'この人を表示しない',
+        text: t('この人を表示しない', 'Hide this person'),
         style: 'destructive',
         onPress: () => {
           study.blockForest(id);
           router.back();
         },
       },
-      { text: 'キャンセル', style: 'cancel' },
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
     ]);
   };
 
@@ -72,7 +74,7 @@ export default function OtherForestScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <Stack.Screen
         options={{
-          title: forest ? `${forest.nickname}の森` : '森',
+          title: forest ? t(`${forest.nickname}の森`, `${forest.nickname}'s forest`) : t('森', 'Forest'),
           headerRight: () =>
             forest && !isMe ? (
               <Pressable onPress={more} hitSlop={10}>
@@ -83,17 +85,17 @@ export default function OtherForestScreen() {
       />
 
       {!forest ? (
-        <Text style={styles.empty}>この森は公開されていません</Text>
+        <Text style={styles.empty}>{t('この森は公開されていません', 'This forest is not shared')}</Text>
       ) : (
         <>
           <View style={styles.stats}>
             <View style={styles.stat}>
               <Text style={styles.statNum}>{forest.tree_count}</Text>
-              <Text style={styles.statLabel}>本の木</Text>
+              <Text style={styles.statLabel}>{t('本', 'plants')}</Text>
             </View>
             <View style={styles.stat}>
               <Text style={styles.statNum}>{formatHoursShort(forest.total_minutes)}</Text>
-              <Text style={styles.statLabel}>合計の勉強</Text>
+              <Text style={styles.statLabel}>{t('合計の勉強', 'Total study')}</Text>
             </View>
           </View>
 
@@ -110,19 +112,19 @@ export default function OtherForestScreen() {
           )}
 
           {current && (
-            <Card title="いま育てている木" style={{ marginTop: 14 }}>
+            <Card title={t('いま育てている花', 'Growing now')} style={{ marginTop: 14 }}>
               <View style={styles.current}>
-                <TreeView water={current.water} type={current.type} scale={0.6} />
+                <TreeView water={current.water} type={current.type} color={current.color} scale={0.6} />
                 <View>
                   <Text style={styles.currentName}>{getStage(current.water, current.type).name}</Text>
-                  <Text style={styles.currentSub}>水やり {current.water} / 20 回</Text>
+                  <Text style={styles.currentSub}>{t('水やり', 'Water')} {current.water} / {WATER_TO_COMPLETE}</Text>
                 </View>
               </View>
             </Card>
           )}
 
-          <Text style={styles.section}>最近の勉強</Text>
-          {posts.length === 0 && <Text style={styles.emptySmall}>公開されている勉強の記録はありません</Text>}
+          <Text style={styles.section}>{t('最近の勉強', 'Recent study')}</Text>
+          {posts.length === 0 && <Text style={styles.emptySmall}>{t('公開されている勉強の記録はありません', 'No shared study records')}</Text>}
           {posts.map((p) => (
             <PostItem
               key={p.id}

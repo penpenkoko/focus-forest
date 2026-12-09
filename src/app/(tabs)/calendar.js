@@ -7,6 +7,7 @@ import { Card, ScreenHeader } from '../../components/ui';
 import { colors, CONTENT_MAX_WIDTH, fonts } from '../../lib/theme';
 import { dayKey, hoursParts, totalsByDay } from '../../lib/stats';
 import { calendarLegend, dayIllustration, LEVEL_BG, monthGrid, WEEK_LABELS } from '../../lib/calendar';
+import { t } from '../../lib/i18n';
 
 export default function CalendarScreen() {
   const { sessions, settings, notes } = useStudy();
@@ -42,11 +43,11 @@ export default function CalendarScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ScreenHeader title="カレンダー" subtitle="がんばった日がひと目でわかる" />
+      <ScreenHeader title={t('カレンダー', 'Calendar')} subtitle={t('がんばった日がひと目でわかる', 'See your hard-working days at a glance')} />
       <View style={styles.summary}>
-        <Summary label="今月のセット" value={`${monthSets}`} unit="セット" />
-        <Summary label="勉強時間" value={hoursParts(monthMinutes).value} unit={hoursParts(monthMinutes).unit} />
-        <Summary label="目標達成" value={`${goalDays}`} unit="日" />
+        <Summary label={t('今月のセット', 'Sets this month')} value={`${monthSets}`} unit={t('セット', '')} />
+        <Summary label={t('勉強時間', 'Study time')} value={hoursParts(monthMinutes).value} unit={hoursParts(monthMinutes).unit} />
+        <Summary label={t('目標達成', 'Goal days')} value={`${goalDays}`} unit={t('日', '')} />
       </View>
 
       <Card>
@@ -55,7 +56,7 @@ export default function CalendarScreen() {
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
           <Text style={styles.monthTitle}>
-            {month.year}年 {month.month + 1}月
+            {t(`${month.year}年 ${month.month + 1}月`, `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month.month]} ${month.year}`)}
           </Text>
           <Pressable onPress={() => move(1)} hitSlop={12} style={styles.arrow}>
             <Ionicons name="chevron-forward" size={24} color={colors.text} />
@@ -102,7 +103,7 @@ export default function CalendarScreen() {
         </View>
       </Card>
 
-      <Card title="イラストの見かた">
+      <Card title={t('イラストの見かた', 'How to read it')}>
         <View style={styles.legend}>
           {calendarLegend(goal).map((l, i) => (
             <View key={l.emoji} style={[styles.legendItem, { backgroundColor: LEVEL_BG[i + 1] }]}>
@@ -113,9 +114,9 @@ export default function CalendarScreen() {
           ))}
         </View>
         <View style={styles.hints}>
-          <Text style={styles.hint}>・右下の数字 … その日のセット数</Text>
-          <Text style={styles.hint}>・左下の青い点 … メモがある日</Text>
-          <Text style={styles.hint}>・日付をタップ … その日の記録を見る</Text>
+          <Text style={styles.hint}>{t('・右下の数字 … その日のセット数', '• Number at bottom right … sets that day')}</Text>
+          <Text style={styles.hint}>{t('・左下の青い点 … メモがある日', '• Blue dot at bottom left … has a note')}</Text>
+          <Text style={styles.hint}>{t('・日付をタップ … その日の記録を見る', '• Tap a date … see that day')}</Text>
         </View>
       </Card>
     </ScrollView>
