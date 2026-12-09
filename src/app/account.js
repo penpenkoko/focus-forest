@@ -11,6 +11,7 @@ import {
   authErrorText,
   COMMUNITY_READY,
   createAccount,
+  deleteMyCommunityData,
   downloadUserData,
   getAccount,
   logout,
@@ -32,6 +33,7 @@ export default function AccountScreen() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deletePw, setDeletePw] = useState('');
 
   useEffect(() => {
     getAccount().then(setAccount);
@@ -70,7 +72,7 @@ export default function AccountScreen() {
       applyRemote();
       return done(t('記録を戻しました', 'Records restored'));
     }
-    Alert.alert('記録がサーバーにもあります', t(`サーバー：${remoteCount}回分\nこの端末：${localCount}回分\nどちらを使いますか？`, `Server: ${remoteCount} sessions\nThis device: ${localCount} sessions\nWhich one do you want to use?`), [
+    Alert.alert(t('記録がサーバーにもあります', 'The server also has records'), t(`サーバー：${remoteCount}回分\nこの端末：${localCount}回分\nどちらを使いますか？`, `Server: ${remoteCount} sessions\nThis device: ${localCount} sessions\nWhich one do you want to use?`), [
       {
         text: t('サーバーの記録', 'Server records'),
         onPress: () => {
@@ -89,8 +91,8 @@ export default function AccountScreen() {
   };
 
   const submit = async () => {
-    if (!EMAIL_RE.test(email.trim())) return Alert.alert('メールアドレスを確認してください');
-    if (password.length < 6) return Alert.alert('パスワードは6文字以上にしてください');
+    if (!EMAIL_RE.test(email.trim())) return Alert.alert(t('メールアドレスを確認してください', 'Please check your email address'));
+    if (password.length < 6) return Alert.alert(t('パスワードは6文字以上にしてください', 'Password must be at least 6 characters'));
     setBusy(true);
     try {
       if (mode === 'register') {
@@ -113,17 +115,17 @@ export default function AccountScreen() {
   };
 
   const forgot = async () => {
-    if (!EMAIL_RE.test(email.trim())) return Alert.alert('上にメールアドレスを入れてから押してください');
+    if (!EMAIL_RE.test(email.trim())) return Alert.alert(t('上にメールアドレスを入れてから押してください', 'Enter your email address above first'));
     try {
       await resetPassword(email);
-      Alert.alert('メールを送りました', t('メールのリンクから、新しいパスワードを決めてください', 'Use the link in the email to set a new password'));
+      Alert.alert(t('メールを送りました', 'Email sent'), t('メールのリンクから、新しいパスワードを決めてください', 'Use the link in the email to set a new password'));
     } catch (e) {
-      Alert.alert('送れませんでした', authErrorText(e));
+      Alert.alert(t('送れませんでした', 'Could not send'), authErrorText(e));
     }
   };
 
   const signOutNow = () => {
-    Alert.alert('ログアウトしますか？', t('この端末の記録はそのまま残ります。もう一度ログインすると、またバックアップされます', 'Records on this device stay. Sign in again to resume backups.'), [
+    Alert.alert(t('ログアウトしますか？', 'Sign out?'), t('この端末の記録はそのまま残ります。もう一度ログインすると、またバックアップされます', 'Records on this device stay. Sign in again to resume backups.'), [
       { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
         text: t('ログアウト', 'Sign out'),
@@ -138,13 +140,44 @@ export default function AccountScreen() {
     ]);
   };
 
+  // サーバーにある自分のデータとアカウントをすべて消す（元に戻せない）
+  const runDelete = async (pw) => {
+    setBusy(true);
+    try {
+      await deleteMyCommunityData(pw);
+      updateSettings({ accountEmail: '', shareForest: false, shareStudy: false, shareMemo: false });
+      setAccount({ loggedIn: false, email: null });
+      setPassword('');
+      setDeletePw('');
+      Alert.alert(
+        t('削除しました', 'Deleted'),
+        t('アカウントと、サーバーにあったデータをすべて消しました。この端末の中の記録は残っています（「設定」→「すべての記録を消す」で消せます）。', 'Your account and all server data were deleted. Records on this device remain (delete them from Settings → "Delete all records").')
+      );
+    } catch (e) {
+      Alert.alert(t('削除できませんでした', 'Could not delete'), authErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = (pw) => {
+    Alert.alert(
+      pw === undefined ? t('公開したデータを消しますか？', 'Delete your shared data?') : t('アカウントを削除しますか？', 'Delete your account?'),
+      t('投稿・写真・コメント・いいね・公開した森・バックアップがすべて消えます。元に戻せません。', 'Your posts, photos, comments, likes, shared forest and backup will all be deleted. This cannot be undone.'),
+      [
+        { text: t('キャンセル', 'Cancel'), style: 'cancel' },
+        { text: t('削除する', 'Delete'), style: 'destructive', onPress: () => runDelete(pw) },
+      ]
+    );
+  };
+
   const backupNow = async () => {
     setBusy(true);
     try {
       await uploadUserData(localData());
-      Alert.alert('バックアップしました');
+      Alert.alert(t('バックアップしました', 'Backed up'));
     } catch (e) {
-      Alert.alert('バックアップできませんでした', authErrorText(e));
+      Alert.alert(t('バックアップできませんでした', 'Backup failed'), authErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -178,6 +211,24 @@ export default function AccountScreen() {
         <Card>
           <Row label={t('ログアウト', 'Sign out')} onPress={signOutNow} right={<Ionicons name="log-out-outline" size={20} color={colors.danger} />} last />
         </Card>
+        <Card title={t('アカウントを削除', 'Delete account')}>
+          <Text style={styles.text}>
+            {t('アカウント・バックアップ・投稿・写真・コメント・いいね・公開した森が、サーバーからすべて消えます。元に戻せません。確認のため、パスワードを入れてください。', 'Your account, backup, posts, photos, comments, likes and shared forest will be permanently deleted from the server. Enter your password to confirm.')}
+          </Text>
+          <Field
+            value={deletePw}
+            onChangeText={setDeletePw}
+            placeholder={t('パスワード', 'Password')}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="password"
+          />
+          <View style={{ marginTop: 12 }}>
+            <Button label={t('アカウントを削除する', 'Delete my account')} icon="trash-outline" size="small" color={colors.danger} variant="outline" onPress={() => confirmDelete(deletePw)} disabled={busy || !deletePw} />
+          </View>
+        </Card>
+        {busy && <ActivityIndicator color={colors.accent} />}
       </KeyboardAwareScroll>
     );
   }
@@ -258,6 +309,21 @@ export default function AccountScreen() {
         )}
       </Card>
       {busy && <ActivityIndicator color={colors.accent} />}
+
+      <Card title={t('公開したデータを消す', 'Delete shared data')}>
+        <Text style={styles.text}>
+          {t('ゲストのまま投稿したり森を公開したりした場合、その投稿・写真・コメント・いいね・公開した森を、サーバーからすべて消せます。', 'If you posted or shared your forest as a guest, you can delete those posts, photos, comments, likes and your shared forest from the server.')}
+        </Text>
+        <Button label={t('公開したデータを消す', 'Delete shared data')} icon="trash-outline" size="small" color={colors.danger} variant="outline" onPress={() => confirmDelete(undefined)} disabled={busy} />
+      </Card>
+      <View style={styles.legalRow}>
+        <Pressable onPress={() => router.push('/legal/terms')} hitSlop={8}>
+          <Text style={styles.link}>{t('利用規約', 'Terms of Use')}</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/legal/privacy')} hitSlop={8}>
+          <Text style={styles.link}>{t('プライバシーポリシー', 'Privacy Policy')}</Text>
+        </Pressable>
+      </View>
     </KeyboardAwareScroll>
   );
 }
@@ -273,6 +339,7 @@ function Benefit({ icon, text }) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
+  legalRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
   centerTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   centerText: { fontSize: 14, color: colors.sub, textAlign: 'center', lineHeight: 21 },

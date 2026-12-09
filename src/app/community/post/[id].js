@@ -6,7 +6,7 @@ import { useStudy } from '../../../state/StudyContext';
 import { ErrorBox, PostItem, timeAgo, usePostActions } from '../../../components/CommunityParts';
 import { Field, KeyboardAwareScroll } from '../../../components/KeyboardAware';
 import { colors } from '../../../lib/theme';
-import { addComment, authErrorText, checkPostText, deleteComment, getPost, listenComments } from '../../../lib/community';
+import { addComment, authErrorText, checkPostText, deleteComment, getPost, listenComments, reportPost } from '../../../lib/community';
 import { t } from '../../../lib/i18n';
 
 // 投稿の詳しい画面とコメント
@@ -31,31 +31,47 @@ export default function PostScreen() {
   }, [id]);
 
   const send = async () => {
-    if (!settings.nickname) return Alert.alert('コメントするには、先にニックネームを決めてください');
-    const t = text.trim();
-    if (!t) return;
-    const err = checkPostText(t, 200);
+    if (!settings.agreedTermsAt) return router.push('/legal/terms?agree=1');
+    if (!settings.nickname) return Alert.alert(t('コメントするには、先にニックネームを決めてください', 'Set a nickname before commenting'));
+    const body = text.trim();
+    if (!body) return;
+    const err = checkPostText(body, 200);
     if (err) return Alert.alert(err);
     setSending(true);
     try {
-      await addComment(id, t, settings.nickname);
+      await addComment(id, body, settings.nickname);
       setText('');
       setPost((p) => p && { ...p, comment_count: (p.comment_count ?? 0) + 1 });
     } catch (e) {
-      Alert.alert('送れませんでした', authErrorText(e));
+      Alert.alert(t('送れませんでした', 'Could not send'), authErrorText(e));
     } finally {
       setSending(false);
     }
   };
 
   const removeComment = (c) => {
-    Alert.alert('このコメントを消しますか？', '', [
+    Alert.alert(t('このコメントを消しますか？', 'Delete this comment?'), '', [
       { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       {
         text: t('消す', 'Delete'),
         style: 'destructive',
-        onPress: () => deleteComment(id, c.id).catch(() => Alert.alert('消せませんでした')),
+        onPress: () => deleteComment(id, c.id).catch(() => Alert.alert(t('消せませんでした', 'Could not delete'))),
       },
+    ]);
+  };
+
+  // ほかの人のコメント：通報する・その人を表示しない
+  const commentMenu = (c) => {
+    Alert.alert(c.nickname, '', [
+      {
+        text: t('このコメントを通報', 'Report this comment'),
+        onPress: () =>
+          reportPost(id, c.user_id, `comment:${c.id}`)
+            .then(() => Alert.alert(t('通報しました', 'Reported'), t('24時間以内に確認して対応します', 'We will review it within 24 hours.')))
+            .catch(() => Alert.alert(t('送れませんでした', 'Could not send'))),
+      },
+      { text: t('この人を表示しない', 'Hide this person'), style: 'destructive', onPress: () => study.blockForest(c.user_id) },
+      { text: t('キャンセル', 'Cancel'), style: 'cancel' },
     ]);
   };
 
@@ -84,6 +100,11 @@ export default function PostScreen() {
             </Pressable>
             <Text style={styles.commentTime}>{timeAgo(c.created_at)}</Text>
             <View style={{ flex: 1 }} />
+            {c.user_id !== me && (
+              <Pressable onPress={() => commentMenu(c)} hitSlop={8}>
+                <Ionicons name="flag-outline" size={16} color={colors.faint} />
+              </Pressable>
+            )}
             {(c.user_id === me || post.user_id === me) && (
               <Pressable onPress={() => removeComment(c)} hitSlop={8}>
                 <Ionicons name="trash-outline" size={16} color={colors.faint} />

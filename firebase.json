@@ -1,5 +1,5 @@
 {
-  "firestore": { "rules": "firebase/firestore.rules" },
+  "firestore": { "rules": "firebase/firestore.rules", "indexes": "firebase/firestore.indexes.json" },
   "storage": { "rules": "firebase/storage.rules" },
   "functions": [{ "source": "firebase/functions", "codebase": "default" }],
   "auth": { "providers": { "anonymous": true, "emailPassword": true } },

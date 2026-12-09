@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { usePathname } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
 import { colors } from '../lib/theme';
 import { guessLang, LANGUAGES } from '../lib/i18n';
@@ -9,7 +10,9 @@ import { guessLang, LANGUAGES } from '../lib/i18n';
 export function LanguageGate() {
   const { loaded, settings, updateSettings } = useStudy();
   const [choice, setChoice] = useState(guessLang);
-  if (!loaded || settings.language) return null;
+  const pathname = usePathname();
+  // 利用規約・プライバシーポリシーは、Web から直接開かれることがあるので、そのまま読めるようにする
+  if (!loaded || settings.language || pathname.startsWith('/legal')) return null;
   const en = choice === 'en';
   return (
     <Modal visible animationType="fade" statusBarTranslucent>

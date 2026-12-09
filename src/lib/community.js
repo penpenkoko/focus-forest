@@ -6,9 +6,11 @@
 // 設定のしかたは docs/firebase-setup.md
 
 import {
+  deleteUser,
   EmailAuthProvider,
   linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -17,6 +19,7 @@ import {
 import {
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -109,6 +112,8 @@ export function authErrorText(e) {
     'auth/network-request-failed': 'インターネットにつながっていません',
     'auth/operation-not-allowed': 'サーバーでこのログイン方法がオフになっています',
     'auth/admin-restricted-operation': 'サーバーで「匿名ログイン」がオフになっています',
+    'auth/missing-password': 'パスワードを入れてください',
+    'auth/requires-recent-login': 'もう一度ログインしてから、やり直してください',
   };
   const more = {
     'permission-denied': 'サーバーに断られました（ニックネームは12文字まで・文は300文字までです）',
@@ -153,6 +158,47 @@ export async function resetPassword(email) {
 
 export async function logout() {
   await signOut(fb().auth);
+}
+
+// ---- アカウントと公開したデータの削除 ----
+// サーバーにある自分のデータ（いいね・コメント・投稿と写真・公開した森・バックアップ）をすべて消し、
+// 最後にアカウント（ゲストのIDもふくむ）も消す。登録している人は、本人確認のためにパスワードがいる。
+export async function deleteMyCommunityData(password) {
+  const { auth, db, storage } = fb();
+  await withTimeout(waitForAuth());
+  const user = auth.currentUser;
+  if (!user) return;
+  if (!user.isAnonymous) {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password ?? ''));
+  }
+  const uid = user.uid;
+
+  // いいね（相手の投稿のいいね数も1つ減らす）
+  const likes = await getDocs(query(collection(db, 'users', uid, 'likes'), limit(500)));
+  for (const l of likes.docs) {
+    await unlikePost(l.id).catch(() => deleteDoc(l.ref).catch(() => {}));
+  }
+
+  // ほかの人の投稿に書いたコメントもふくめて、自分のコメントをすべて消す
+  const comments = await getDocs(query(collectionGroup(db, 'comments'), where('uid', '==', uid), limit(500)));
+  for (const c of comments.docs) {
+    const batch = writeBatch(db);
+    batch.delete(c.ref);
+    batch.update(c.ref.parent.parent, { commentCount: increment(-1) });
+    await batch.commit().catch(() => deleteDoc(c.ref));
+  }
+
+  // 投稿と写真
+  const posts = await getDocs(query(collection(db, 'posts'), where('uid', '==', uid), limit(500)));
+  for (const p of posts.docs) {
+    if (p.data().imageUrl) await deleteObject(ref(storage, `posts/${uid}/${p.id}.jpg`)).catch(() => {});
+    await deleteDoc(p.ref);
+  }
+
+  await deleteDoc(doc(db, 'forests', uid));
+  await deleteDoc(doc(db, 'users', uid));
+  await deleteUser(user);
+  authReady = null;
 }
 
 // ---- 記録のバックアップ（本登録した人だけ） ----

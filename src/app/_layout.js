@@ -35,6 +35,7 @@ function AppStack() {
       <Stack.Screen name="missions" options={{ presentation: 'modal', title: t('ミッション', 'Missions') }} />
       <Stack.Screen name="materials" options={{ presentation: 'modal', title: t('教材', 'Materials') }} />
       <Stack.Screen name="account" options={{ presentation: 'modal', title: t('アカウント', 'Account') }} />
+      <Stack.Screen name="legal/[doc]" options={{ title: '' }} />
       <Stack.Screen name="community/index" options={{ title: t('みんな', 'Community') }} />
       <Stack.Screen name="community/[id]" options={{ title: t('森', 'Forest') }} />
       <Stack.Screen name="community/new" options={{ presentation: 'modal', title: t('投稿する', 'New post') }} />

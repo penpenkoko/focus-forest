@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.minmin1192.studyapp",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,

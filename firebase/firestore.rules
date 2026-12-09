@@ -75,6 +75,11 @@ service cloud.firestore {
       }
     }
 
+    // ---- コメントを横断して探す（アカウント削除のとき、自分のコメントをまとめて消すため）----
+    match /{path=**}/comments/{commentId} {
+      allow read: if signedIn();
+    }
+
     // ---- 本人だけのデータ（バックアップ・自分のいいね一覧）----
     match /users/{uid} {
       allow read, write: if isMe(uid);

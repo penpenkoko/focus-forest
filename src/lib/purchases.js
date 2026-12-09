@@ -23,6 +23,10 @@ const CAN_USE_STORE = Platform.OS === 'ios' && !IS_EXPO_GO && REVENUECAT_IOS_API
 
 export const IS_TEST_PURCHASE = __DEV__ && !CAN_USE_STORE;
 
+// 購入ボタンを出してよいか（ストアにつながる、または開発中のテストモード）。
+// Web 版や、キーを入れていない公開版では false になり、「アプリ版で購入できます」と表示する
+export const PURCHASE_AVAILABLE = CAN_USE_STORE || IS_TEST_PURCHASE;
+
 const NOT_READY = '課金の設定がまだ完了していません';
 
 let Purchases = null;

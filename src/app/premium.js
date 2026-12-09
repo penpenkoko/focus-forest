@@ -5,7 +5,7 @@ import { useStudy } from '../state/StudyContext';
 import { Button } from '../components/ui';
 import { colors } from '../lib/theme';
 import { PREMIUM_PRICE_LABEL } from '../lib/config';
-import { IS_TEST_PURCHASE, getPremiumPrice, purchasePremium, restorePurchases } from '../lib/purchases';
+import { IS_TEST_PURCHASE, PURCHASE_AVAILABLE, getPremiumPrice, purchasePremium, restorePurchases } from '../lib/purchases';
 import { t } from '../lib/i18n';
 
 const FEATURES = [
@@ -84,6 +84,8 @@ export default function PremiumScreen() {
 
       {premium ? (
         <Text style={styles.owned}>{t('✅ プレミアムを利用中です。ありがとうございます！', '✅ You have Premium. Thank you!')}</Text>
+      ) : !PURCHASE_AVAILABLE ? (
+        <Text style={styles.note}>{t('プレミアムは iPhone アプリ版で購入できます。', 'Premium can be purchased in the iPhone app.')}</Text>
       ) : (
         <>
           {busy ? (
@@ -97,6 +99,14 @@ export default function PremiumScreen() {
           <Text style={styles.note}>
             {t('お支払いはApple IDに請求されます。買い切りのため、自動更新はありません。', 'Payment is charged to your Apple ID. One-time purchase, no auto-renewal.')}
           </Text>
+          <View style={styles.legalRow}>
+            <Pressable onPress={() => router.push('/legal/terms')} hitSlop={8}>
+              <Text style={styles.restoreText}>{t('利用規約', 'Terms of Use')}</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/legal/privacy')} hitSlop={8}>
+              <Text style={styles.restoreText}>{t('プライバシーポリシー', 'Privacy Policy')}</Text>
+            </Pressable>
+          </View>
         </>
       )}
     </ScrollView>
@@ -104,6 +114,7 @@ export default function PremiumScreen() {
 }
 
 const styles = StyleSheet.create({
+  legalRow: { flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 14 },
   content: {
     padding: 20,
     paddingBottom: 40,

@@ -109,7 +109,7 @@ export function usePostActions(setPosts) {
 
   const more = (post, afterDelete) => {
     if (post.user_id === me) {
-      Alert.alert('自分の投稿', '', [
+      Alert.alert(t('自分の投稿', 'Your post'), '', [
         {
           text: t('削除する', 'Delete'),
           style: 'destructive',
@@ -119,7 +119,7 @@ export function usePostActions(setPosts) {
                 setPosts?.((ps) => ps.filter((p) => p.id !== post.id));
                 afterDelete?.();
               })
-              .catch(() => Alert.alert('削除できませんでした')),
+              .catch(() => Alert.alert(t('削除できませんでした', 'Could not delete'))),
         },
         { text: t('キャンセル', 'Cancel'), style: 'cancel' },
       ]);
@@ -130,8 +130,13 @@ export function usePostActions(setPosts) {
         text: t('この投稿を通報', 'Report this post'),
         onPress: () =>
           reportPost(post.id, post.user_id, 'inappropriate')
-            .then(() => Alert.alert('通報しました', t('確認して対応します。ありがとうございます', 'We will review it. Thank you.')))
-            .catch(() => Alert.alert('送れませんでした')),
+            .then(() => {
+              // 通報した投稿は、すぐに自分の画面から消す
+              setPosts?.((ps) => ps.filter((p) => p.id !== post.id));
+              afterDelete?.();
+              Alert.alert(t('通報しました', 'Reported'), t('24時間以内に確認して対応します。ありがとうございます', 'We will review it within 24 hours. Thank you.'));
+            })
+            .catch(() => Alert.alert(t('送れませんでした', 'Could not send'))),
       },
       {
         text: t('この人を表示しない', 'Hide this person'),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import Constants from 'expo-constants';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, PremiumTag, Row, ScreenHeader, Stepper } from '../../components/ui';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
@@ -222,6 +223,13 @@ export default function SettingsScreen() {
           right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
         />
         <Row label={t('すべての記録を消す', 'Delete all records')} onPress={confirmReset} right={<Ionicons name="trash-outline" size={18} color={colors.danger} />} last />
+      </Card>
+
+      <Card title={t('このアプリについて', 'About')}>
+        <Row label={t('利用規約', 'Terms of Use')} onPress={() => router.push('/legal/terms')} right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />} />
+        <Row label={t('プライバシーポリシー', 'Privacy Policy')} onPress={() => router.push('/legal/privacy')} right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />} />
+        <Row label={t('サポート・お問い合わせ', 'Support')} onPress={() => router.push('/legal/support')} right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />} />
+        <Row label={t('バージョン', 'Version')} right={<Text style={{ color: colors.sub }}>{Constants.expoConfig?.version ?? ''}</Text>} last />
       </Card>
     </KeyboardAwareScroll>
   );

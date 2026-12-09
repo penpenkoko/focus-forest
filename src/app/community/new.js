@@ -30,6 +30,17 @@ export default function NewPostScreen() {
 
   const session = recent.find((s) => s.id === sessionId);
 
+  if (!settings.agreedTermsAt) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.centerText}>
+          {t('投稿はほかの人に見られます。はじめに「みんな」のルール（利用規約）を読んで、同意してください。', 'Posts are visible to others. Please read and agree to the community rules (Terms of Use) first.')}
+        </Text>
+        <Button label={t('ルールを読む', 'Read the rules')} size="small" onPress={() => router.push('/legal/terms?agree=1')} />
+      </View>
+    );
+  }
+
   if (!settings.nickname) {
     return (
       <View style={styles.center}>
@@ -43,14 +54,14 @@ export default function NewPostScreen() {
     const perm = fromCamera
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return Alert.alert('写真を使うには、設定アプリで許可してください');
+    if (!perm.granted) return Alert.alert(t('写真を使うには、設定アプリで許可してください', 'Please allow photo access in the Settings app'));
     const opts = { mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.6 };
     const res = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (!res.canceled && res.assets?.[0]) setImageUri(res.assets[0].uri);
   };
 
   const choosePhoto = () => {
-    Alert.alert('写真をのせる', t('ノートや問題集など。顔や名前・住所が写らないように気をつけてください', 'Notes, workbooks, etc. Make sure faces, names and addresses aren\'t visible.'), [
+    Alert.alert(t('写真をのせる', 'Add a photo'), t('ノートや問題集など。顔や名前・住所が写らないように気をつけてください', 'Notes, workbooks, etc. Make sure faces, names and addresses aren\'t visible.'), [
       { text: t('カメラで撮る', 'Take a photo'), onPress: () => pick(true) },
       { text: t('アルバムから選ぶ', 'Choose from library'), onPress: () => pick(false) },
       { text: t('キャンセル', 'Cancel'), style: 'cancel' },
@@ -58,7 +69,7 @@ export default function NewPostScreen() {
   };
 
   const submit = async () => {
-    if (!text.trim() && !imageUri && !session) return Alert.alert('ひとこと・記録・写真のどれかを入れてください');
+    if (!text.trim() && !imageUri && !session) return Alert.alert(t('ひとこと・記録・写真のどれかを入れてください', 'Add some text, a record or a photo'));
     const err = checkPostText(text, MAX);
     if (err) return Alert.alert(err);
     setBusy(true);

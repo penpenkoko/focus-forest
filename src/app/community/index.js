@@ -204,29 +204,39 @@ function ShareSettings() {
   const [name, setName] = useState(settings.nickname);
   const [busy, setBusy] = useState(false);
 
+  // 名前を出したり公開したりする前に、ルール（利用規約）に同意してもらう
+  const needAgree = () => {
+    if (settings.agreedTermsAt) return false;
+    router.push('/legal/terms?agree=1');
+    return true;
+  };
+
   const saveName = () => {
+    if (needAgree()) return;
     const err = checkNickname(name);
     if (err) return Alert.alert(err);
     updateSettings({ nickname: name.trim() });
-    Alert.alert('ニックネームを保存しました');
+    Alert.alert(t('ニックネームを保存しました', 'Nickname saved'));
   };
 
   const toggleForest = async (on) => {
-    if (on && !settings.nickname) return Alert.alert('先にニックネームを決めてください');
+    if (on && needAgree()) return;
+    if (on && !settings.nickname) return Alert.alert(t('先にニックネームを決めてください', 'Set a nickname first'));
     updateSettings({ shareForest: on });
     setBusy(true);
     try {
       if (on) await publishForest(study, settings.nickname);
       else await unpublishForest();
     } catch (e) {
-      Alert.alert('うまく送れませんでした', e.message);
+      Alert.alert(t('うまく送れませんでした', 'Could not send'), e.message);
     } finally {
       setBusy(false);
     }
   };
 
   const toggleStudy = (on) => {
-    if (on && !settings.nickname) return Alert.alert('先にニックネームを決めてください');
+    if (on && needAgree()) return;
+    if (on && !settings.nickname) return Alert.alert(t('先にニックネームを決めてください', 'Set a nickname first'));
     updateSettings({ shareStudy: on });
   };
 
@@ -269,6 +279,16 @@ function ShareSettings() {
         <Text style={styles.hintText}>
           {t('公開されるのはニックネームと上の内容だけです。いつでもオフにできます（森はオフにするとすぐに消えます）。', 'Only your nickname and the items above are shared. You can turn them off anytime (your forest disappears right away).')}
         </Text>
+      </Card>
+
+      <Card>
+        <Row
+          label={t('みんなのルール（利用規約）', 'Community rules (Terms of Use)')}
+          sub={settings.agreedTermsAt ? t('同意ずみ', 'Agreed') : t('投稿や公開の前に同意が必要です', 'Agreement is required before posting or sharing')}
+          onPress={() => router.push('/legal/terms?agree=1')}
+          right={<Ionicons name="chevron-forward" size={18} color={colors.faint} />}
+          last
+        />
       </Card>
 
       {(settings.blockedForests ?? []).length > 0 && (

@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   forestTime: 'auto', // 3Dの森の時間帯：'auto'（いまの時刻）| 'morning' | 'day' | 'evening' | 'night'
   blockedForests: [], // 見ないことにした人（ユーザーID）
   accountEmail: '', // ログインしているメールアドレス（ゲストは空）
+  agreedTermsAt: null, // 利用規約（みんなの機能のルール）に同意した日時。null のあいだは投稿・コメント・公開ができない
 };
 
 // 無料で選べる時間のプリセット
