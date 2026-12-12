@@ -5,7 +5,7 @@
 
 ![画面のようす](docs/screenshots/overview.png)
 
-- 対応: iOS / Android（Expo）・Web
+- 対応: iOS（Expo / React Native）
 
 ## 主な機能
 
@@ -26,9 +26,9 @@
 - **3D**: three.js + expo-gl（植物・アバターはコードで形を生成）
 - **描画**: react-native-svg（植物のイラスト、グラフ、進捗リング）
 - **データ**: AsyncStorage（端末内）、React Context で状態管理
-- **サーバー**: Firebase（Authentication / Cloud Firestore / Cloud Storage / Hosting）
+- **サーバー**: Firebase（Authentication / Cloud Firestore / Cloud Storage）
 - **課金**: RevenueCat（react-native-purchases）
-- **配信**: EAS Build、Firebase Hosting（Web）
+- **配信**: EAS Build
 
 ## フォルダ構成
 
@@ -49,7 +49,6 @@ docs/           プライバシーポリシー、リリース手順、Firebase �
 ```bash
 npm install
 npx expo start --go      # スマホの Expo Go で QR を読み取る
-npx expo start --web     # ブラウザで開く
 ```
 
 「みんな」の機能は Firebase を使います。自分のプロジェクトで動かす場合は
@@ -58,7 +57,8 @@ npx expo start --web     # ブラウザで開く
 ## 設計で工夫したところ
 
 - **サーバーなしでも動く**: 記録はすべて端末に保存し、ログインや通信がなくてもタイマーと育成は使えます。
-- **セキュリティルールで守る**: 投稿・森は本人だけが書きかえ可能、文字数の上限やいいね数の増減もルール側で検証しています（[firebase/firestore.rules](firebase/firestore.rules)）。
+- **セキュリティルールで守る**: 投稿・森は本人だけが書きかえ可能。書ける項目と文字数、投稿日時、写真の保存先をルール側で検証し、いいね数・コメント数は「実際のいいね・コメントと同時のときだけ ±1」に限定しています（[firebase/firestore.rules](firebase/firestore.rules)）。
+- **データを失わない**: クラウドのバックアップは、読みこみに失敗したときに端末側のデータで上書きしないようにし、復元・リセットの前後で購入状態やタイムラインが壊れないようにしています。
 - **3D を軽く**: 植物のモデルは起動時にまとめて生成し、描画ループは止まっても自動で復帰するようにしています。
 - **画面の大きさに合わせる**: タイマー画面はスクロールなしの1画面に収まるよう、輪や文字の大きさを計算しています。横向きにも対応。
 

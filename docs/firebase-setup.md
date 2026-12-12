@@ -45,8 +45,7 @@ Google の **Firebase** を使います。Firebase のプロジェクトは、�
 
 1. プロジェクトの概要の横の歯車 →「プロジェクトの設定」
 2. 下の「マイアプリ」→ `</>`（ウェブ）のマーク → ニックネーム `benkyo-no-ki` で登録（Hosting はチェックしない）
-3. 表示される `firebaseConfig = { apiKey: ..., ... }` を Claude に渡す
-   （または `src/lib/firebase.js` の `firebaseConfig` に自分で貼る）
+3. 表示される `firebaseConfig = { apiKey: ..., ... }` を `src/lib/firebase.js` の `firebaseConfig` に貼る
 
 この設定はアプリの中に入れて大丈夫なものです（上のルールで守られます）。
 
