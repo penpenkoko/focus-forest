@@ -66,7 +66,8 @@ export default function ExamScreen() {
             min: dayKey(),
             onChange: (e) => {
               const d = new Date(`${e.target.value}T00:00:00`);
-              if (!Number.isNaN(d.getTime())) setDate(d);
+              // 今日より前の日は入れられない
+              if (!Number.isNaN(d.getTime()) && dayKey(d) >= dayKey()) setDate(d);
             },
             style: { fontSize: 17, padding: 10, borderRadius: 10, border: `1px solid ${colors.border}`, color: colors.text, backgroundColor: colors.bg, fontFamily: 'inherit' },
           })

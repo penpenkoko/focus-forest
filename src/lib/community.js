@@ -67,9 +67,12 @@ function waitForAuth() {
 
 // いまのユーザー（いなければゲストとして入る）
 let signingIn = null;
+let switching = null; // ゲストから登録ずみのアカウントに切りかえている間の Promise
 async function currentUser() {
   const { auth } = fb();
   await withTimeout(waitForAuth());
+  // 切りかえの途中（だれでもない一瞬）に、新しいゲストを作ってしまわないように待つ
+  if (switching) await switching.catch(() => {});
   if (auth.currentUser) return auth.currentUser;
   // 画面を開いたときに何か所から同時によばれても、ゲストは1人だけ作る
   if (!signingIn) {
@@ -161,21 +164,29 @@ export async function signIn(email, password) {
     // ゲストのときの投稿・コメント・いいね・公開した森は、ログインしたあとでは消せなくなる（別の人あつかいになる）。
     // だから、パスワードが合っているのを先に確かめてから、ゲストのうちに消しておく
     await checkPassword(email.trim(), password);
-    await deleteServerData(guest.uid).catch(() => {});
-    await deleteUser(guest).catch(() => {});
+    await withTimeout(deleteServerData(guest.uid), 30000).catch(() => {});
   }
-  const res = await signInWithEmailAndPassword(auth, email.trim(), password);
-  return { email: res.user.email, uid: res.user.uid };
+  switching = (async () => {
+    if (guest) await deleteUser(guest).catch(() => {});
+    return signInWithEmailAndPassword(auth, email.trim(), password);
+  })();
+  try {
+    const res = await switching;
+    return { email: res.user.email, uid: res.user.uid };
+  } finally {
+    switching = null;
+  }
 }
 
 export async function resetPassword(email) {
   await sendPasswordResetEmail(fb().auth, email.trim());
 }
 
-export async function logout() {
+// keepForest: 公開した森を消さない（この端末で公開していなかったとき・ログインをやり直すとき）
+export async function logout({ keepForest = false } = {}) {
   const { auth, db } = fb();
   // ログアウトすると公開の設定がオフになるので、公開していた森も消しておく
-  if (auth.currentUser) await withTimeout(deleteDoc(doc(db, 'forests', auth.currentUser.uid)), 5000).catch(() => {});
+  if (auth.currentUser && !keepForest) await withTimeout(deleteDoc(doc(db, 'forests', auth.currentUser.uid)), 5000).catch(() => {});
   await signOut(auth);
 }
 
@@ -419,9 +430,14 @@ export function newPostId() {
 }
 
 // 自分で書いて投稿する。session をつけると、その勉強の記録（科目・時間）がつく
-export async function createPost({ text, imageUri, session, subjects = [], materials = [], nickname, postId }) {
+// retry: 前に送ろうとして失敗したあとのやり直し（じつは届いていたら、もう一度は送らない）
+export async function createPost({ text, imageUri, session, subjects = [], materials = [], nickname, postId, retry }) {
   const user = await currentUser();
   const postRef = postId ? doc(fb().db, 'posts', postId) : doc(collection(fb().db, 'posts'));
+  if (retry && postId) {
+    const sent = await withTimeout(getDoc(postRef)).catch(() => null);
+    if (sent?.exists()) return postRef.id;
+  }
   const subject = session && subjects.find((s) => s.id === session.subjectId);
   const material = session && materials.find((m) => m.id === session.materialId);
   const imageUrl = imageUri && STORAGE_READY ? await uploadImage(user.uid, postRef.id, imageUri) : null;
@@ -480,13 +496,14 @@ export async function listTimeline({ limit: max = 50, userId } = {}) {
 }
 
 // タイムラインをリアルタイムで受けとる。やめるときは返り値の関数をよぶ
-// userId を指定すると、その人の投稿だけ（「自分の投稿」用）
-export function listenTimeline(onChange, onError, max = 60, userId = null) {
+// userId を指定すると、その人の投稿だけ。'me' なら自分の投稿
+export function listenTimeline(onChange, onError, max = 60, who = null) {
   let unsub = () => {};
   let stopped = false;
   currentUser()
-    .then(() => {
+    .then((user) => {
       if (stopped) return;
+      const userId = who === 'me' ? user.uid : who;
       const col = collection(fb().db, 'posts');
       unsub = onSnapshot(
         userId ? query(col, where('uid', '==', userId), orderBy('createdAt', 'desc'), limit(max)) : query(col, orderBy('createdAt', 'desc'), limit(max)),
@@ -588,7 +605,11 @@ export async function deleteComment(postId, commentId) {
   const batch = writeBatch(db);
   batch.delete(doc(db, 'posts', postId, 'comments', commentId));
   batch.update(doc(db, 'posts', postId), { commentCount: increment(-1), lastCommentId: commentId });
-  await withTimeout(batch.commit(), 20000);
+  // 数がずれていて断られたときは、コメントだけ消す
+  await withTimeout(batch.commit(), 20000).catch((e) => {
+    if (e?.code !== 'permission-denied') throw e;
+    return deleteDoc(doc(db, 'posts', postId, 'comments', commentId));
+  });
 }
 
 // ---- 通報 ----

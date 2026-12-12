@@ -212,7 +212,8 @@ const BUILD = {
       const t = k / (n - 1);
       petal(hd, {
         geometry: t > 0.7 ? outerG : round,
-        hex: shade(hex, 1.02 - t * 0.12),
+        // 色の濃さは3段階にまとめる（花びら1枚ずつ別の色にすると、1本のバラで描く回数が20回を超える）
+        hex: shade(hex, 1.02 - (Math.round(t * 2) / 2) * 0.12),
         size: 0.028 + t * (0.03 + open * 0.025),
         a: k * 2.39996,
         tilt: 0.08 + t * (0.25 + open * 0.95),

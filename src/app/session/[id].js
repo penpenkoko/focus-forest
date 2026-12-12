@@ -38,7 +38,14 @@ export default function SessionScreen() {
   const materials = study.materials.filter((m) => m.subjectId === subjectId);
 
   const save = () => {
-    study.updateSession(session.id, { minutes, subjectId, materialId, memo: memo.trim() || undefined });
+    study.updateSession(session.id, {
+      minutes,
+      subjectId,
+      materialId,
+      memo: memo.trim() || undefined,
+      // ストップウォッチの記録は、時間を直したらセット数も合わせる
+      ...(session.kind === 'stopwatch' ? { sets: Math.floor(minutes / study.settings.workMinutes) } : {}),
+    });
     router.back();
   };
 

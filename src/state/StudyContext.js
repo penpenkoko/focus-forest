@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { DEFAULT_SETTINGS, DEFAULT_SUBJECTS, WATER_TO_COMPLETE } from '../lib/config';
@@ -19,7 +19,7 @@ import { syncWidget } from '../lib/widgetSync';
 import { checkPremium } from '../lib/purchases';
 import { COMMUNITY_READY, deletePost, postSession, publishForest, uploadUserData } from '../lib/community';
 import { getStage, isFlower, normalizeType } from '../lib/treeStages';
-import { isNewEntry, isNewSpecies, rollColor } from '../lib/collection';
+import { getColor, isNewEntry, isNewSpecies, rollColor } from '../lib/collection';
 import { setLang, t } from '../lib/i18n';
 import { COIN, dayKeyOf, getShopItem, GOLDEN_INTERVAL, weatherOf } from '../lib/fun';
 
@@ -51,19 +51,45 @@ const INITIAL = {
   guideDismissed: false, // 「使い方」を閉じたか
 };
 
+// 保存してあったデータ（古い版のデータや、読み込んだバックアップもふくむ）を、いまの形にそろえる。
+// 足りないものは最初の値で補い、もう無い科目・教材・色を指していたら直す
 function mergeSaved(saved) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const subjects = list(saved.subjects).filter((x) => x && x.id).length ? list(saved.subjects).filter((x) => x && x.id) : DEFAULT_SUBJECTS;
+  const materials = list(saved.materials).filter((x) => x && x.id);
+  // 知らない種類（古いデータなど）は、いちばん最初の種類にする
+  const treeType = normalizeType(saved.tree?.type ?? INITIAL.tree.type);
   return {
     ...INITIAL,
     ...saved,
     settings: { ...DEFAULT_SETTINGS, ...saved.settings },
     timer: { ...INITIAL.timer, ...saved.timer },
-    // 知らない種類（古いデータなど）は、いちばん最初の種類にする
     // 満開までの回数を減らしたので、前のデータで多くたまっていても満開でとめる
-    tree: { ...INITIAL.tree, ...saved.tree, type: normalizeType(saved.tree?.type ?? INITIAL.tree.type), water: Math.min(WATER_TO_COMPLETE, saved.tree?.water ?? 0) },
-    forest: (saved.forest ?? []).map((f) => ({ ...f, type: normalizeType(f.type) })),
+    tree: {
+      ...INITIAL.tree,
+      ...saved.tree,
+      type: treeType,
+      color: getColor(treeType, saved.tree?.color).id,
+      water: Math.max(0, Math.min(WATER_TO_COMPLETE, Number(saved.tree?.water) || 0)),
+    },
+    forest: list(saved.forest)
+      .filter((f) => f && f.id)
+      .map((f) => {
+        const type = normalizeType(f.type);
+        return { ...f, type, color: getColor(type, f.color).id };
+      }),
     stopwatch: { ...INITIAL.stopwatch, ...saved.stopwatch },
     items: { ...saved.items },
     daily: { ...INITIAL.daily, ...saved.daily },
+    coins: Math.max(0, Number(saved.coins) || 0),
+    decorations: list(saved.decorations),
+    sessions: list(saved.sessions).filter((x) => x && x.id && x.date && Number.isFinite(x.minutes)),
+    materials,
+    todos: list(saved.todos).filter((x) => x && x.id),
+    notes: saved.notes && typeof saved.notes === 'object' ? saved.notes : {},
+    subjects,
+    currentSubjectId: subjects.some((x) => x.id === saved.currentSubjectId) ? saved.currentSubjectId : subjects[0].id,
+    currentMaterialId: materials.some((m) => m.id === saved.currentMaterialId) ? saved.currentMaterialId : null,
   };
 }
 
@@ -300,7 +326,8 @@ export function StudyProvider({ children }) {
     if (timer.status !== 'running' || now < timer.endAt) return;
     // アプリを閉じている間に終わっていたときは、開いたときに音を鳴らさない
     // （ここは「時間になった」という出来事への反応なので、この中で状態を変える）
-    if (Date.now() - timer.endAt < 5000) {
+    // （Web 版は、ほかのタブを見ている間は時計が遅れるので、いつも鳴らす）
+    if (Platform.OS === 'web' || Date.now() - timer.endAt < 5000) {
       vibrate('success');
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimerEndedAt(Date.now());
@@ -588,7 +615,8 @@ export function StudyProvider({ children }) {
     // 森の木を好きな場所に動かす。pos = { fx, fy }（森の幅・草原の高さに対する割合 0〜1）
     // 森に植えた花に名前をつける
     nameForestTree(id, name) {
-      update((d) => ({ forest: d.forest.map((t) => (t.id === id ? { ...t, name: name.slice(0, 16) } : t)) }));
+      // 名前が変わっていなければ何もしない（森の作り直しや保存をむだにしない）
+      update((d) => (d.forest.some((f) => f.id === id && (f.name ?? '') !== name.slice(0, 16)) ? { forest: d.forest.map((f) => (f.id === id ? { ...f, name: name.slice(0, 16) } : f)) } : {}));
     },
     moveForestTree(id, pos) {
       update((d) => ({ forest: d.forest.map((t) => (t.id === id ? { ...t, pos } : t)) }));
@@ -598,8 +626,9 @@ export function StudyProvider({ children }) {
       update((d) => {
         if (d.tree.type === type && !d.lucky) return {};
         // 植えた直後に種を選び直すときは、さっき使ったおまもりの効果をそのまま使う
-        const boost = d.lucky || (d.tree.boosted && d.tree.water === 0);
-        return { tree: { ...d.tree, type, color: rollColor(type, Math.random, boost ? 5 : 1), boosted: !!boost }, lucky: false };
+        // （選び直しに効くのは1回だけ。何回も選び直してレアをねらうことはできない）
+        const boost = d.lucky || d.tree.boosted;
+        return { tree: { ...d.tree, type, color: rollColor(type, Math.random, boost ? 5 : 1), boosted: false }, lucky: false };
       });
     },
 
@@ -805,7 +834,7 @@ export function StudyProvider({ children }) {
     },
     resetAll() {
       cancelTimerEnd();
-      sentSessions.current = null;
+      sentSessions.current = new Map();
       // 買ったプレミアムは消さない
       setData({ ...INITIAL, premium: dataRef.current.premium });
     },

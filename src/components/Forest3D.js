@@ -18,7 +18,7 @@ import { t } from '../lib/i18n';
 function labelOf(f) {
   const t = getTreeType(f.type);
   const c = getColor(f.type, f.color);
-  return { title: `${t.emoji} ${f.name || t.name}`, sub: `${c.rare ? '✨' : ''}${f.name ? `${t.name}・` : ''}${c.name}` };
+  return { title: `${t.emoji} ${f.name || t.name}`, sub: `${c.rare ? '✨' : ''}${f.name ? `${t.name} · ` : ''}${c.name}` };
 }
 
 // 3Dの森を変えるときのエラーで、画面ごと止まらないようにする
@@ -148,8 +148,11 @@ function useRenderLoop(world) {
       try {
         c.renderer.render(world.scene, world.camera);
         c.gl.flush?.();
-        const shot = await glView.takeSnapshotAsync({ format: 'jpeg', compress: 0.92 });
-        return shot?.localUri ?? shot?.uri ?? null;
+        // Web 版は形式の書き方がちがい、写真はファイルではなくデータ（Blob）で返ってくる
+        const shot = await glView.takeSnapshotAsync({ format: Platform.OS === 'web' ? 'image/jpeg' : 'jpeg', compress: 0.92 });
+        const out = shot?.localUri || shot?.uri;
+        if (!out) return null;
+        return typeof out === 'string' ? out : URL.createObjectURL(out);
       } finally {
         c.gl.endFrameEXP?.();
         st.paused = false;
@@ -303,6 +306,9 @@ export default function Forest3D({ forest, editing = false, onMove, onTouching, 
           const tree = world.pickTree(...toNdc(locationX, locationY));
           if (tree) {
             g.drag = tree;
+            // つかんだ場所（花の上のほうをつかむことが多い）と根もとのずれ。動かすときにこの分だけずらして、花が指から飛ばないようにする
+            const at = world.groundPoint(...toNdc(locationX, locationY));
+            g.off = at ? { x: tree.holder.position.x - at.x, z: tree.holder.position.z - at.z } : { x: 0, z: 0 };
             world.lift(tree, true);
             Haptics.selectionAsync().catch(() => {});
           }
@@ -326,7 +332,7 @@ export default function Forest3D({ forest, editing = false, onMove, onTouching, 
         if (g.drag) {
           // 木を植えかえ
           const p = world.groundPoint(...toNdc(g.x + s.dx, g.y + s.dy));
-          if (p) g.pos = world.moveTree(g.drag, p.x, p.z);
+          if (p) g.pos = world.moveTree(g.drag, p.x + g.off.x, p.z + g.off.z);
           return;
         }
         // 1本指：回す

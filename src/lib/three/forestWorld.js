@@ -598,6 +598,8 @@ export function createForestWorld() {
   const plants = []; // { id, holder, pivot, phase, tap, data }
   const plantLayer = new THREE.Group();
   scene.add(plantLayer);
+  let focused = null; // えらんでいる花（カメラが寄る）
+  let emptySign = null; // 何も植えていないときの立てふだ
 
   const birds = [];
   for (let i = 0; i < 9; i++) {
@@ -712,6 +714,11 @@ export function createForestWorld() {
     rabbits.forEach((r, i) => (r.visible = lv >= 2 && (i === 0 || lv >= 4)));
     squirrel.visible = lv >= 3;
     rainbow.visible = lv >= 6 && time !== 'night';
+    // 虹は花畑のすぐ奥に、森の大きさに合わせてかける（遠くに置くと、まわりの丘にかくれて見えない）
+    const rs = (orbit.R + 5) / 26;
+    rainbow.scale.setScalar(rs);
+    rainbow.position.set(0, groundHeight(0, -(orbit.R + 3), orbit.R) - 0.6, -(orbit.R + 3));
+    rainbow.rotation.y = 0;
     const showMotes = time === 'night' || lv >= 4;
     motes.forEach((m) => (m.visible = showMotes));
     moteMat.color.set(time === 'night' ? '#D9FF7A' : '#FFF6C8');
@@ -830,28 +837,45 @@ export function createForestWorld() {
       scene.fog.far = R * 2 + 60;
     }
 
-    // 前の花の形を片づける
-    plantLayer.traverse((o) => {
-      if (o.isMesh && o.geometry.userData.baked) o.geometry.dispose();
-    });
-    plantLayer.clear();
+    // 変わっていない花はそのまま使う（1本動かしたり植えたりするたびに全部を作り直すと、花が多い森で固まるため）
+    const old = new Map(plants.map((p) => [p.id, p]));
     plants.length = 0;
-    let auto = 0;
     forest.forEach((f, i) => {
-      const [x, z] = f.pos ? posToWorld(f.pos, R) : autoPosition(auto++);
-      const holder = new THREE.Group();
-      holder.position.set(x, 0, z);
-      const flower = isFlower(f.type);
-      holder.add(makeShadow(flower ? 0.24 : 0.38));
-      const pivot = buildPlant(f.type, WATER_TO_COMPLETE, i, f.color);
-      // 自分で育てた木は、花畑に合う大きさにする（まわりの森の木より小さめ）
-      pivot.scale.setScalar((flower ? 1.45 : 0.62) * (0.9 + rand(i + 3) * 0.25));
-      pivot.rotation.y = rand(i + 9) * Math.PI * 2;
-      holder.add(pivot);
-      holder.userData.plantId = f.id;
-      plantLayer.add(holder);
-      plants.push({ id: f.id, index: i, holder, pivot, phase: rand(i + 17) * 6, tap: -10 });
+      // 場所は「何本目か」で決める（ほかの花を動かしても、この花の場所は変わらない）
+      const [x, z] = f.pos ? posToWorld(f.pos, R) : autoPosition(i);
+      const sig = `${f.type}|${f.color ?? ''}|${i}`;
+      let p = old.get(f.id);
+      if (p && p.sig === sig) {
+        old.delete(f.id);
+      } else {
+        const holder = new THREE.Group();
+        const flower = isFlower(f.type);
+        holder.add(makeShadow(flower ? 0.24 : 0.38));
+        const pivot = buildPlant(f.type, WATER_TO_COMPLETE, i, f.color);
+        // 自分で育てた木は、花畑に合う大きさにする（まわりの森の木より小さめ）
+        pivot.scale.setScalar((flower ? 1.45 : 0.62) * (0.9 + rand(i + 3) * 0.25));
+        pivot.rotation.y = rand(i + 9) * Math.PI * 2;
+        holder.add(pivot);
+        holder.userData.plantId = f.id;
+        plantLayer.add(holder);
+        p = { id: f.id, index: i, sig, holder, pivot, phase: rand(i + 17) * 6, tap: -10 };
+      }
+      p.holder.position.x = x;
+      p.holder.position.z = z;
+      plants.push(p);
     });
+    // なくなった花（と、種類や色が変わった花の前の形）を片づける
+    for (const p of old.values()) {
+      p.holder.traverse((o) => {
+        if (o.isMesh && o.geometry.userData.baked) o.geometry.dispose();
+      });
+      plantLayer.remove(p.holder);
+      if (focused === p) focused = null;
+    }
+    if (emptySign) {
+      plantLayer.remove(emptySign);
+      emptySign = null;
+    }
 
     if (forest.length === 0) {
       const sign = new THREE.Group();
@@ -861,6 +885,7 @@ export function createForestWorld() {
       board.position.y = 0.4;
       sign.add(post, board);
       sign.rotation.y = 0.3;
+      emptySign = sign;
       plantLayer.add(sign);
     }
     applyLevel();
@@ -869,7 +894,7 @@ export function createForestWorld() {
   // カメラ：ふつうは花畑のまん中を見る。花をえらぶと、その花に寄る
   const target = new THREE.Vector3(0, 0.3, 0);
   const focusTarget = new THREE.Vector3(0, 0.3, 0);
-  let focused = null;
+  const wantPos = new THREE.Vector3();
   function placeCamera(dt) {
     focusTarget.set(focused ? focused.holder.position.x : 0, focused ? 0.35 : 0.3, focused ? focused.holder.position.z : 0);
     target.lerp(focusTarget, Math.min(1, dt * 3));
@@ -878,8 +903,10 @@ export function createForestWorld() {
     // 引いて見るときは、上から森全体を見おろす
     const el = Math.min(1.35, orbit.elevation + Math.max(0, 1 - zoom) * 0.9);
     // ふつうはカメラが森の木より内側（ひらけた草地の上）に来るようにする
-    const d = ((orbit.R + 2.8) / Math.cos(orbit.elevation)) / zoom;
-    const want = new THREE.Vector3(target.x + Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d + 0.3, target.z + Math.cos(az) * Math.cos(el) * d);
+    const far = ((orbit.R + 2.8) / Math.cos(orbit.elevation)) / zoom;
+    // 花をえらんだときは、森が広くてもその花のすぐ近くまで寄る
+    const d = focused ? Math.min(far, 3) : far;
+    const want = wantPos.set(target.x + Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d + 0.3, target.z + Math.cos(az) * Math.cos(el) * d);
     camera.position.lerp(want, Math.min(1, dt * 6));
     const floor = groundHeight(camera.position.x, camera.position.z, orbit.R) + 0.4;
     if (camera.position.y < floor) camera.position.y = floor;
@@ -1028,7 +1055,13 @@ export function createForestWorld() {
         if (d.y < 0) d.y += 7;
         const x = Math.cos(d.a) * d.r * area + target.x;
         const z = Math.sin(d.a) * d.r * area + target.z;
-        arr.set([x, d.y, z, x + 0.02, d.y + 0.28, z], i * 6);
+        const k = i * 6;
+        arr[k] = x;
+        arr[k + 1] = d.y;
+        arr[k + 2] = z;
+        arr[k + 3] = x + 0.02;
+        arr[k + 4] = d.y + 0.28;
+        arr[k + 5] = z;
       });
       rainGeo.attributes.position.needsUpdate = true;
     }

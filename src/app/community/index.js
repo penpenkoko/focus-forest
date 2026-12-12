@@ -70,14 +70,13 @@ function Timeline() {
   const [filter, setFilter] = useState('all'); // 'all' | 'mine'
   const [max, setMax] = useState(PAGE); // 読みこむ数（「もっと見る」で増やす）
   const [attempt, setAttempt] = useState(0); // 「もう一度」を押した回数
-  const { liked, toggleLike, more, me } = usePostActions(setPosts);
+  const { liked, toggleLike, more } = usePostActions(setPosts);
   const blocked = settings.blockedForests ?? [];
 
   // 新しい投稿はリアルタイムで流れてくる
   // 「自分の投稿」は、自分の投稿だけをサーバーから読む（ほかの人の投稿が多くても出てくるように）
-  const mineId = filter === 'mine' ? me : null;
+  const mineId = filter === 'mine' ? 'me' : null;
   useEffect(() => {
-    if (filter === 'mine' && !mineId) return;
     return listenTimeline(
       (rows) => {
         setError(null);
@@ -87,7 +86,7 @@ function Timeline() {
       max,
       mineId
     );
-  }, [max, filter, mineId, attempt]);
+  }, [max, mineId, attempt]);
 
   if (error) {
     return (
@@ -100,9 +99,9 @@ function Timeline() {
       />
     );
   }
-  if (!posts) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />;
   const hidden = settings.hiddenPosts ?? [];
-  const shown = posts.filter((p) => !blocked.includes(p.user_id) && !hidden.includes(p.id) && (filter === 'all' || p.user_id === me));
+  // 「自分の投稿」は、サーバーから自分の分だけ受けとっている
+  const shown = (posts ?? []).filter((p) => !blocked.includes(p.user_id) && !hidden.includes(p.id));
 
   return (
     <View>
@@ -139,7 +138,8 @@ function Timeline() {
         </View>
       </View>
 
-      {shown.length === 0 && (
+      {!posts && <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />}
+      {posts && shown.length === 0 && (
         <Text style={styles.empty}>{filter === 'mine' ? t('まだ投稿していません', "You haven't posted yet") : t('まだ投稿がありません。最初の投稿をしてみよう', 'No posts yet. Be the first!')}</Text>
       )}
       {shown.map((p) => (
@@ -152,7 +152,7 @@ function Timeline() {
           onOpen={() => router.push(`/community/post/${p.id}`)}
         />
       ))}
-      {posts.length >= max && (
+      {posts && posts.length >= max && (
         <Pressable onPress={() => setMax((m) => m + PAGE)} style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.6 }]}>
           <Text style={styles.moreText}>{t('もっと見る', 'Show more')}</Text>
         </Pressable>

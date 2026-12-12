@@ -31,6 +31,7 @@ export default function NewPostScreen() {
   const [busy, setBusy] = useState(false);
   // この画面からの投稿は1つだけ（送り直しても同じ投稿になる）
   const postId = useRef(null);
+  const tried = useRef(false);
 
   const session = recent.find((s) => s.id === sessionId);
 
@@ -79,7 +80,9 @@ export default function NewPostScreen() {
     setBusy(true);
     try {
       postId.current ??= newPostId();
-      await createPost({ text, imageUri, session, subjects, materials, nickname: settings.nickname, postId: postId.current });
+      const retry = tried.current;
+      tried.current = true;
+      await createPost({ text, imageUri, session, subjects, materials, nickname: settings.nickname, postId: postId.current, retry });
       router.back();
     } catch (e) {
       console.warn('createPost failed', e?.code, e?.message);

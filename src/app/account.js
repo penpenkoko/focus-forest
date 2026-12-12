@@ -112,7 +112,7 @@ export default function AccountScreen() {
           await restoreOrUpload(res.email);
         } catch (e) {
           // バックアップを確かめられなかったら、ログインをやめて元にもどす（サーバーの記録を守る）
-          await logout().catch(() => {});
+          await logout({ keepForest: true }).catch(() => {});
           throw e;
         }
         setAccount({ loggedIn: true, email: res.email });
@@ -141,7 +141,8 @@ export default function AccountScreen() {
         text: t('ログアウト', 'Sign out'),
         style: 'destructive',
         onPress: async () => {
-          await logout().catch(() => {});
+          // 公開した森は、この端末で公開していたときだけ消す（別の端末で公開している森は残す）
+          await logout({ keepForest: !settings.shareForest }).catch(() => {});
           updateSettings({ accountEmail: '', shareForest: false, shareStudy: false });
           setAccount({ loggedIn: false, email: null });
           setPassword('');
@@ -205,6 +206,28 @@ export default function AccountScreen() {
           <Text style={styles.heroTitle}>{t('ログイン中', 'Signed in')}</Text>
           <Text style={styles.heroSub}>{account.email ?? settings.accountEmail}</Text>
         </View>
+        {!settings.accountEmail && account.email && (
+          <Card title={t('バックアップの設定が終わっていません', 'Backup setup is not finished')}>
+            <Text style={styles.text}>
+              {t('ログインの途中でアプリが閉じられたようです。下のボタンで、サーバーの記録とこの端末の記録のどちらを使うかを決めてください。', 'The app seems to have closed during sign-in. Use the button below to choose between the server records and the records on this device.')}
+            </Text>
+            <Button
+              label={t('つづける', 'Continue')}
+              size="small"
+              disabled={busy}
+              onPress={async () => {
+                setBusy(true);
+                try {
+                  await restoreOrUpload(account.email);
+                } catch (e) {
+                  Alert.alert(t('読みこめませんでした', 'Could not load'), authErrorText(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </Card>
+        )}
         <Card title={t('バックアップ', 'Backup')}>
           <Text style={styles.text}>
             {t('記録は自動でサーバーに保存されます。機種変更したときは、同じメールアドレスでログインすると元に戻せます。', 'Your records are saved to the server automatically. On a new phone, sign in with the same email to restore them.')}
