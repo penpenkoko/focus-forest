@@ -140,7 +140,7 @@ export function useStudy() {
 export function StudyProvider({ children }) {
   const [data, setData] = useState(INITIAL);
   const [loaded, setLoaded] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [newBadges, setNewBadges] = useState([]);
   // お祝いカード { kind: 'stage' | 'forest' | 'badge', stage?, badges: [] }
   const [celebration, setCelebration] = useState(null);
@@ -149,7 +149,9 @@ export function StudyProvider({ children }) {
   const [timerEndedAt, setTimerEndedAt] = useState(null);
 
   // ボタンの処理の中で、いつも最新のデータを読めるようにする
+  // （描画のたびにここで入れる。あとから入れると、子の画面が先に古いデータを読んでしまう）
   const dataRef = useRef(data);
+  // eslint-disable-next-line react-hooks/refs
   dataRef.current = data;
 
   const { timer, settings } = data;
@@ -180,6 +182,8 @@ export function StudyProvider({ children }) {
   // タイマーが動いている間だけ、時計を進める
   useEffect(() => {
     if (timer.status !== 'running' && data.stopwatch.status !== 'running') return;
+    // 止まっている間は時計も止めているので、動きだした瞬間に合わせ直す（合わせないと、残り時間が一瞬ずれる）
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
@@ -295,8 +299,10 @@ export function StudyProvider({ children }) {
   useEffect(() => {
     if (timer.status !== 'running' || now < timer.endAt) return;
     // アプリを閉じている間に終わっていたときは、開いたときに音を鳴らさない
+    // （ここは「時間になった」という出来事への反応なので、この中で状態を変える）
     if (Date.now() - timer.endAt < 5000) {
       vibrate('success');
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimerEndedAt(Date.now());
     }
     if (timer.mode === 'work') {
@@ -309,6 +315,8 @@ export function StudyProvider({ children }) {
     } else {
       setTimer({ mode: 'work', status: 'idle', endAt: null, pausedRemaining: null });
     }
+    // setTimer などは毎回作り直されるが、中身は同じなので並べない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, timer, settings]);
 
   const remaining =

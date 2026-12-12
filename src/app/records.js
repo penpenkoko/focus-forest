@@ -29,8 +29,9 @@ export default function RecordsScreen() {
   const [range, setRange] = useState(30);
   const [query, setQuery] = useState('');
 
+  const [openedAt] = useState(() => Date.now());
   const { rows, total, count } = useMemo(() => {
-    const from = range ? dayKey(new Date(Date.now() - (range - 1) * 86400000)) : null;
+    const from = range ? dayKey(new Date(openedAt - (range - 1) * 86400000)) : null;
     const q = query.trim().toLowerCase();
     const list = sessions
       .filter((s) => (!subjectId || s.subjectId === subjectId) && (!from || s.date >= from))
@@ -53,7 +54,7 @@ export default function RecordsScreen() {
       out.push({ type: 'session', id: s.id, s });
     }
     return { rows: out, total: list.reduce((a, s) => a + s.minutes, 0), count: list.length };
-  }, [sessions, subjects, materials, subjectId, range, query]);
+  }, [sessions, subjects, materials, subjectId, range, query, openedAt]);
 
   const header = (
     <View style={styles.header}>

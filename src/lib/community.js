@@ -220,7 +220,7 @@ async function deleteServerData(uid) {
     (c) => {
       const batch = writeBatch(db);
       batch.delete(c.ref);
-      batch.update(c.ref.parent.parent, { commentCount: increment(-1) });
+      batch.update(c.ref.parent.parent, { commentCount: increment(-1), lastCommentId: c.id });
       return batch.commit().catch(() => deleteDoc(c.ref));
     }
   );
@@ -578,7 +578,8 @@ export async function addComment(postId, text, nickname) {
   const c = doc(collection(db, 'posts', postId, 'comments'));
   const batch = writeBatch(db);
   batch.set(c, { uid: user.uid, nickname: nickname.trim(), text: text.trim(), createdAt: serverTimestamp() });
-  batch.update(doc(db, 'posts', postId), { commentCount: increment(1) });
+  // lastCommentId: どのコメントの分かを書く（サーバーが、本当にそのコメントが増えたかを確かめる）
+  batch.update(doc(db, 'posts', postId), { commentCount: increment(1), lastCommentId: c.id });
   await withTimeout(batch.commit(), 20000);
 }
 
@@ -586,8 +587,8 @@ export async function deleteComment(postId, commentId) {
   const { db } = fb();
   const batch = writeBatch(db);
   batch.delete(doc(db, 'posts', postId, 'comments', commentId));
-  batch.update(doc(db, 'posts', postId), { commentCount: increment(-1) });
-  await batch.commit();
+  batch.update(doc(db, 'posts', postId), { commentCount: increment(-1), lastCommentId: commentId });
+  await withTimeout(batch.commit(), 20000);
 }
 
 // ---- 通報 ----

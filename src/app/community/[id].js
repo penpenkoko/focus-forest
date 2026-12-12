@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Alert } from '../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -25,21 +25,24 @@ export default function OtherForestScreen() {
   const [me, setMe] = useState(null);
   const { liked, toggleLike } = usePostActions(setPosts);
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      const [f, p] = await Promise.all([getForest(id), listTimeline({ userId: id, limit: 20 })]);
-      setForest(f ?? false);
-      setPosts(p ?? []);
-    } catch (e) {
-      setError(e.message);
-    }
-  }, [id]);
+  const [attempt, setAttempt] = useState(0); // 「もう一度」を押した回数
 
   useEffect(() => {
-    load();
-    myUserId().then(setMe);
-  }, [load]);
+    let alive = true;
+    Promise.all([getForest(id), listTimeline({ userId: id, limit: 20 })]).then(
+      ([f, p]) => {
+        if (!alive) return;
+        setForest(f ?? false);
+        setPosts(p ?? []);
+        setError(null);
+      },
+      (e) => alive && setError(e.message)
+    );
+    myUserId().then((uid) => alive && setMe(uid));
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
 
   const more = () => {
     Alert.alert(forest?.nickname ?? '', '', [
@@ -62,7 +65,17 @@ export default function OtherForestScreen() {
     ]);
   };
 
-  if (error) return <ErrorBox text={error} onRetry={load} />;
+  if (error) {
+    return (
+      <ErrorBox
+        text={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((a) => a + 1);
+        }}
+      />
+    );
+  }
   if (forest === null) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.accent} />;
 
   const isMe = id === me;

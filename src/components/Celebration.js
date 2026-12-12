@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useStudy } from '../state/StudyContext';
 import { BADGES } from '../lib/badges';
 import { colors } from '../lib/theme';
@@ -36,23 +36,22 @@ const SPARKLES = [
 // 木が育ったとき・森に植えたとき・バッジをもらったときのお祝いカード
 export default function Celebration() {
   const { celebration, dismissCelebration, plantTree } = useStudy();
-  const [visible, setVisible] = useState(false);
-  const pop = useRef(new Animated.Value(0)).current;
+  // どのお祝いを表示中か（お祝いが変わるたびに、少し待ってから出し直す）
+  const [shown, setShown] = useState(null);
+  const visible = !!celebration && shown === celebration;
+  const [pop] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    if (!celebration) {
-      setVisible(false);
-      return;
-    }
+    if (!celebration) return;
     // 水やりのときは、じょうろのアニメーションが終わってから出す
     const delay = celebration.kind === 'forest' ? 300 : 2600;
     const id = setTimeout(() => {
       pop.setValue(0);
-      setVisible(true);
+      setShown(celebration);
       Animated.spring(pop, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }).start();
     }, delay);
     return () => clearTimeout(id);
-  }, [celebration]);
+  }, [celebration, pop]);
 
   if (!celebration) return null;
 

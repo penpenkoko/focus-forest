@@ -8,11 +8,12 @@ import { t } from '../../lib/i18n';
 
 // 選んでいるタブは塗りつぶしのアイコン＋上に小さな印
 function icon(name) {
-  return ({ color, focused }) => (
+  const TabIcon = ({ color, focused }) => (
     <View style={styles.iconWrap}>
       <Ionicons name={focused ? name : `${name}-outline`} size={24} color={color} />
     </View>
   );
+  return TabIcon;
 }
 
 export default function TabLayout() {

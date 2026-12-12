@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../../lib/i18n';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Alert } from '../../lib/alert';
@@ -69,6 +69,7 @@ function Timeline() {
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all' | 'mine'
   const [max, setMax] = useState(PAGE); // 読みこむ数（「もっと見る」で増やす）
+  const [attempt, setAttempt] = useState(0); // 「もう一度」を押した回数
   const { liked, toggleLike, more, me } = usePostActions(setPosts);
   const blocked = settings.blockedForests ?? [];
 
@@ -86,9 +87,19 @@ function Timeline() {
       max,
       mineId
     );
-  }, [max, filter, mineId]);
+  }, [max, filter, mineId, attempt]);
 
-  if (error) return <ErrorBox text={error} />;
+  if (error) {
+    return (
+      <ErrorBox
+        text={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((a) => a + 1);
+        }}
+      />
+    );
+  }
   if (!posts) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />;
   const hidden = settings.hiddenPosts ?? [];
   const shown = posts.filter((p) => !blocked.includes(p.user_id) && !hidden.includes(p.id) && (filter === 'all' || p.user_id === me));
@@ -159,25 +170,38 @@ function Forests() {
   const [error, setError] = useState(null);
   const blocked = settings.blockedForests ?? [];
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      setRows(null);
-      setRows((await listForests(order)) ?? []);
-    } catch (e) {
-      setError(e.message);
-    }
-  }, [order]);
+  const [attempt, setAttempt] = useState(0); // 「もう一度」を押した回数
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let alive = true;
+    listForests(order).then(
+      (list) => {
+        if (!alive) return;
+        setRows(list ?? []);
+        setError(null);
+      },
+      (e) => alive && setError(e.message)
+    );
+    return () => {
+      alive = false;
+    };
+  }, [order, attempt]);
+
+  // 並び順を変えたとき・やり直すときは、いったん読みこみ中にもどす
+  const reset = () => {
+    setError(null);
+    setRows(null);
+  };
 
   return (
     <View>
       <Segment
         value={order}
-        onChange={setOrder}
+        onChange={(o) => {
+          if (o === order) return;
+          reset();
+          setOrder(o);
+        }}
         style={{ marginBottom: 12 }}
         options={[
           ['recent', t('新着', 'New')],
@@ -185,7 +209,15 @@ function Forests() {
           ['minutes', t('勉強時間', 'Study time')],
         ]}
       />
-      {error && <ErrorBox text={error} onRetry={load} />}
+      {error && (
+        <ErrorBox
+          text={error}
+          onRetry={() => {
+            reset();
+            setAttempt((a) => a + 1);
+          }}
+        />
+      )}
       {!error && !rows && <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />}
       {rows && rows.filter((r) => !blocked.includes(r.user_id)).length === 0 && (
         <Text style={styles.empty}>{t('まだ公開されている森がありません', 'No shared forests yet')}</Text>

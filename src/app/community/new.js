@@ -23,7 +23,8 @@ export default function NewPostScreen() {
   const params = useLocalSearchParams();
   const fromForest = params.from === 'forest';
   // 今日と昨日の記録から選べる
-  const recent = [...study.sessions].sort((a, b) => b.at - a.at).filter((s) => Date.now() - s.at < 2 * 86400000).slice(0, 6);
+  const [openedAt] = useState(() => Date.now());
+  const recent = [...study.sessions].sort((a, b) => b.at - a.at).filter((s) => openedAt - s.at < 2 * 86400000).slice(0, 6);
   const [text, setText] = useState(() => (fromForest ? t(`わたしの森が${study.forest.length}本になりました🌷 `, `My forest now has ${study.forest.length} plants 🌷 `) : ''));
   const [imageUri, setImageUri] = useState(PHOTO_READY && typeof params.photo === 'string' ? params.photo : null);
   const [sessionId, setSessionId] = useState(() => (fromForest ? (recent[0]?.id ?? null) : null));

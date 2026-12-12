@@ -191,10 +191,10 @@ const BOX_W = 180;
 const BOX_H = 200;
 const BASE = 195; // 箱の上から根もとまで
 function ForestTree({ tree, editing, onDrop }) {
-  const sway = useRef(new Animated.Value(0)).current;
-  const breeze = useRef(new Animated.Value(0)).current; // そよ風のゆれ（いつも動いている）
-  const hop = useRef(new Animated.Value(0)).current;
-  const drag = useRef(new Animated.ValueXY()).current;
+  const [sway] = useState(() => new Animated.Value(0));
+  const [breeze] = useState(() => new Animated.Value(0)); // そよ風のゆれ（いつも動いている）
+  const [hop] = useState(() => new Animated.Value(0));
+  const [drag] = useState(() => new Animated.ValueXY());
 
   // 木ごとに少しずつ違う速さでゆらす
   useEffect(() => {
@@ -217,7 +217,10 @@ function ForestTree({ tree, editing, onDrop }) {
   }, [breeze, tree.id]);
   const [dragging, setDragging] = useState(false);
   const latest = useRef({ tree, editing, onDrop });
-  latest.current = { tree, editing, onDrop };
+  // 指で動かす処理（下の responder）から、いつも最新の値を読めるようにする
+  useEffect(() => {
+    latest.current = { tree, editing, onDrop };
+  });
 
   const w = BOX_W * tree.scale;
   const h = BOX_H * tree.scale;
@@ -237,7 +240,9 @@ function ForestTree({ tree, editing, onDrop }) {
     ]).start();
   };
 
-  const responder = useRef(
+  // （latest は指を動かしたときにだけ読む。描画のときには読まない）
+  // eslint-disable-next-line react-hooks/refs
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => latest.current.editing,
@@ -263,7 +268,7 @@ function ForestTree({ tree, editing, onDrop }) {
         drag.setValue({ x: 0, y: 0 });
       },
     })
-  ).current;
+  );
 
   return (
     <Animated.View

@@ -52,6 +52,7 @@ export default function SoundController() {
     if (!timerEndedAt) return;
     playEndSound(getEndSound(settings), settings.endRepeat ?? 1);
     // 時間になったときだけ鳴らす（設定を変えただけでは鳴らさない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerEndedAt]);
 
   return null;

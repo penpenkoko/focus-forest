@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
@@ -10,7 +10,7 @@ const native = { useNativeDriver: true };
 
 // 0 → 1 を duration ミリ秒でくり返す値（delay 後にスタート）
 function useLoop(duration, { delay = 0, easing = Easing.linear, reverse = false } = {}) {
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const step = reverse
       ? Animated.sequence([

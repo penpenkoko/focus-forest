@@ -94,30 +94,31 @@ export function SubjectDonut({ items }) {
   const stroke = 18;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  // それぞれの科目の、輪の上での長さと始まりの位置
+  const segments = [];
+  for (const x of items) {
+    const len = (x.minutes / total) * c;
+    const offset = segments.length ? segments[segments.length - 1].offset + segments[segments.length - 1].len : 0;
+    segments.push({ x, len, offset });
+  }
   return (
     <View style={styles.donutWrap}>
       <View>
         <Svg width={size} height={size}>
           <G rotation={-90} origin={`${size / 2}, ${size / 2}`}>
-            {items.map((x) => {
-              const len = (x.minutes / total) * c;
-              const el = (
-                <Circle
-                  key={x.id}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={r}
-                  fill="none"
-                  stroke={x.color}
-                  strokeWidth={stroke}
-                  strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`}
-                  strokeDashoffset={-offset}
-                />
-              );
-              offset += len;
-              return el;
-            })}
+            {segments.map(({ x, len, offset }) => (
+              <Circle
+                key={x.id}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={x.color}
+                strokeWidth={stroke}
+                strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`}
+                strokeDashoffset={-offset}
+              />
+            ))}
           </G>
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
