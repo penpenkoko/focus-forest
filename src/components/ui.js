@@ -105,10 +105,12 @@ export function Chip({ label, selected, color = colors.text, onPress, locked }) 
 }
 
 // − 数字 ＋ で値を変える
-export function Stepper({ value, onChange, min = 1, max = 99, step = 1, unit = '', locked, onLockedPress }) {
+// snap: step の倍数にそろえて動かす（1分からでも 5, 10, 15… にもどれる）
+export function Stepper({ value, onChange, min = 1, max = 99, step = 1, unit = '', locked, onLockedPress, snap }) {
   const change = (delta) => {
     if (locked) return onLockedPress?.();
-    onChange(Math.min(max, Math.max(min, value + delta)));
+    const next = !snap ? value + delta : delta > 0 ? (Math.floor(value / step) + 1) * step : (Math.ceil(value / step) - 1) * step;
+    onChange(Math.min(max, Math.max(min, next)));
   };
   return (
     <View style={[styles.stepper, locked && { opacity: 0.45 }]}>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -70,7 +71,7 @@ export default function TimerScreen() {
       Alert.alert(
         t(`${minutes}分を記録しました`, `Recorded ${minutes} min`),
         waters > 0
-          ? t(`花に${waters}回水やりしました`, `Watered your plant ${waters} times`)
+          ? t(`花に${waters}回水やりしました`, `Watered your plant ${waters} time${waters === 1 ? '' : 's'}`)
           : t(`${settings.workMinutes}分ごとに花に水やりできます`, `You can water your plant every ${settings.workMinutes} min`)
       );
     } else if (before > 0) {
@@ -89,6 +90,8 @@ export default function TimerScreen() {
           text: t('記録して終わる', 'Record and finish'),
           onPress: () => {
             const minutes = study.finishEarly();
+            // 確認している間に時間になっていたら、そのまま水やりへ
+            if (minutes < 0) return;
             Alert.alert(minutes > 0 ? t(`${minutes}分を記録しました`, `Recorded ${minutes} min`) : t('1分未満は記録されません', 'Less than 1 minute is not recorded'));
           },
         },

@@ -62,7 +62,7 @@ function Detail({ s, onClose }) {
       <View style={styles.infoRow}>
         <View style={styles.info}>
           <Text style={styles.infoLabel}>{t('花言葉', 'Meaning')}</Text>
-          <Text style={styles.infoValue}>「{s.meaning}」</Text>
+          <Text style={styles.infoValue}>{t(`「${s.meaning}」`, `"${s.meaning}"`)}</Text>
         </View>
         <View style={styles.info}>
           <Text style={styles.infoLabel}>{t('植えた数', 'Planted')}</Text>

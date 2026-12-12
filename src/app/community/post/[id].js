@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../../state/StudyContext';
@@ -31,6 +32,7 @@ export default function PostScreen() {
   }, [id]);
 
   const send = async () => {
+    if (sending) return;
     if (!settings.agreedTermsAt) return router.push('/legal/terms?agree=1');
     if (!settings.nickname) return Alert.alert(t('コメントするには、先にニックネームを決めてください', 'Set a nickname before commenting'));
     const body = text.trim();
@@ -67,6 +69,7 @@ export default function PostScreen() {
         text: t('このコメントを通報', 'Report this comment'),
         onPress: () =>
           reportPost(id, c.user_id, `comment:${c.id}`)
+            .then(() => study.hidePost(`c:${c.id}`))
             .then(() => Alert.alert(t('通報しました', 'Reported'), t('24時間以内に確認して対応します', 'We will review it within 24 hours.')))
             .catch(() => Alert.alert(t('送れませんでした', 'Could not send'))),
       },
@@ -79,7 +82,8 @@ export default function PostScreen() {
   if (post === undefined) return <ActivityIndicator style={{ marginTop: 60 }} color={colors.accent} />;
   if (post === null) return <ErrorBox text={t('この投稿は消されました', 'This post was deleted')} />;
 
-  const shown = comments.filter((c) => !blocked.includes(c.user_id));
+  const hidden = settings.hiddenPosts ?? [];
+  const shown = comments.filter((c) => !blocked.includes(c.user_id) && !hidden.includes(`c:${c.id}`));
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>

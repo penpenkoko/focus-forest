@@ -441,9 +441,12 @@ export default function GrowingTreeArt({ water, type = 'tulip', color, width, he
   const w = water;
   const w20 = growth20(water);
   // 花は木より小さいので、少し近くから見せる
-  const zoom = fit
+  const wanted = fit
     ? fitZoom(w20, !!FLOWER_COLORS[type])
     : w20 === 0 ? 2.2 : w20 <= 5 ? 1.6 - (w20 - 1) * 0.1 : FLOWER_COLORS[type] ? 1.2 : 1;
+  // 背の高い花（ひまわりなど）は、花の先が枠の上で切れないところまで引いて見せる
+  const top = tallFlowerTop(type, w20);
+  const zoom = top ? Math.min(wanted, (200 * 0.93 * height) / width / top) : wanted;
   const vw = 200 / zoom;
   const vh = (vw * height) / width;
   return (
@@ -451,6 +454,15 @@ export default function GrowingTreeArt({ water, type = 'tulip', color, width, he
       <GrowingTreeGroup water={w} type={type} color={color} />
     </Svg>
   );
+}
+
+// 背の高い花の、地面からてっぺんまでの高さ（FlowerArt.js の茎と花の大きさに合わせる）。ほかは null
+function tallFlowerTop(type, w20) {
+  if (w20 <= 5 || (type !== 'sunflower' && type !== 'lavender')) return null;
+  const g = (w20 - 6) / 14;
+  const open = w20 < 11 ? 0 : (w20 - 10) / 10;
+  if (type === 'sunflower') return 70 + g * 85 + (open ? 44 : 22);
+  return 58 + g * 60 + (open ? 26 + open * 18 : 28);
 }
 
 // アイコン用の近さ（20目もりの成長ぐあいごと）

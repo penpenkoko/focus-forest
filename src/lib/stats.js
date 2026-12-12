@@ -15,12 +15,19 @@ function addDays(date, n) {
   return d;
 }
 
+// その記録が何セット分か。途中で終えた記録は0（時間だけ数える）、
+// ストップウォッチは水やりの回数（記録の sets）、それ以外は1
+export function setsOf(s) {
+  if (s.kind === 'partial') return 0;
+  return s.sets ?? 1;
+}
+
 // { 'YYYY-MM-DD': { sets, minutes } }
 export function totalsByDay(sessions) {
   const map = {};
   for (const s of sessions) {
     const t = (map[s.date] ??= { sets: 0, minutes: 0 });
-    if (s.kind !== 'partial') t.sets += 1; // 途中で終えた記録は、時間だけ数える
+    t.sets += setsOf(s);
     t.minutes += s.minutes;
   }
   return map;

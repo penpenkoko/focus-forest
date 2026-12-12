@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
@@ -103,7 +104,13 @@ export function usePostActions(setPosts) {
       if (on) await unlikePost(post.id);
       else await likePost(post.id);
     } catch {
-      // 失敗しても大きな問題はないので何もしない
+      // 送れなかったら、画面を元にもどす
+      setLiked((l) => (on ? [...l, post.id] : l.filter((x) => x !== post.id)));
+      setPosts?.((ps) =>
+        ps.map((p) =>
+          p.id === post.id ? { ...p, likes: [{ count: Math.max(0, (p.likes?.[0]?.count ?? 0) + (on ? 1 : -1)) }] } : p
+        )
+      );
     }
   };
 
@@ -131,7 +138,8 @@ export function usePostActions(setPosts) {
         onPress: () =>
           reportPost(post.id, post.user_id, 'inappropriate')
             .then(() => {
-              // 通報した投稿は、すぐに自分の画面から消す
+              // 通報した投稿は、すぐに自分の画面から消す（あとで読みこみ直しても出さない）
+              study.hidePost(post.id);
               setPosts?.((ps) => ps.filter((p) => p.id !== post.id));
               afterDelete?.();
               Alert.alert(t('通報しました', 'Reported'), t('24時間以内に確認して対応します。ありがとうございます', 'We will review it within 24 hours. Thank you.'));

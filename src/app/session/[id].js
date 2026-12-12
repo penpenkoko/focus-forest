@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
 import { Button, Card, Chip, Stepper } from '../../components/ui';
@@ -17,7 +18,8 @@ export default function SessionScreen() {
   const session = study.sessions.find((s) => s.id === id);
   const [minutes, setMinutes] = useState(session?.minutes ?? 25);
   const [subjectId, setSubjectId] = useState(session?.subjectId);
-  const [materialId, setMaterialId] = useState(session?.materialId ?? null);
+  // 消した教材を指していたら「なし」にする
+  const [materialId, setMaterialId] = useState(() => (study.materials.some((m) => m.id === session?.materialId) ? session.materialId : null));
   const [memo, setMemo] = useState(session?.memo ?? '');
 
   if (!session) {
@@ -61,7 +63,7 @@ export default function SessionScreen() {
       <Card title={t('勉強した時間', 'Study time')}>
         <View style={styles.row}>
           <Text style={styles.sub}>{session.kind === 'stopwatch' ? t('ストップウォッチ', 'Stopwatch') : session.kind === 'partial' ? t('タイマー（途中まで）', 'Timer (partial)') : session.manual ? t('手で追加', 'Added manually') : t('タイマー', 'Timer')}</Text>
-          <Stepper value={minutes} min={1} max={600} step={5} unit={t('分', 'min')} onChange={setMinutes} />
+          <Stepper value={minutes} min={1} max={600} step={5} snap unit={t('分', 'min')} onChange={setMinutes} />
         </View>
       </Card>
 

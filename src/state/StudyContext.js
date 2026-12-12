@@ -121,7 +121,8 @@ function growTree(d, n) {
     if (tree.water >= WATER_TO_COMPLETE) {
       planted.push(tree);
       forest = [...forest, { id: newId(), type: tree.type, color: tree.color, completedAt: Date.now() }];
-      tree = { ...tree, water: 0, color: rollColor(tree.type, Math.random, lucky ? 5 : 1) };
+      // boosted: 幸運のおまもりで色を決めたしるし（このあと種を選び直しても、おまもりの効果がつづく）
+      tree = { ...tree, water: 0, color: rollColor(tree.type, Math.random, lucky ? 5 : 1), boosted: lucky };
       lucky = false;
       coins += COIN.plant;
     }
@@ -263,7 +264,7 @@ export function StudyProvider({ children }) {
     if (settings.reminder) {
       scheduleDailyReminder(settings.reminderHour, settings.reminderMinute, settings.reminderSkipStudied && studiedToday);
     } else cancelDailyReminder();
-  }, [loaded, settings.reminder, settings.reminderHour, settings.reminderMinute, settings.reminderSkipStudied, studiedToday, appActiveAt]);
+  }, [loaded, settings.reminder, settings.reminderHour, settings.reminderMinute, settings.reminderSkipStudied, studiedToday, appActiveAt, settings.language]);
 
   // タイマー中は画面を消さない
   useEffect(() => {
@@ -293,10 +294,14 @@ export function StudyProvider({ children }) {
   // 時間になったら次の段階へ
   useEffect(() => {
     if (timer.status !== 'running' || now < timer.endAt) return;
-    vibrate('success');
-    setTimerEndedAt(Date.now());
+    // アプリを閉じている間に終わっていたときは、開いたときに音を鳴らさない
+    if (Date.now() - timer.endAt < 5000) {
+      vibrate('success');
+      setTimerEndedAt(Date.now());
+    }
     if (timer.mode === 'work') {
-      setTimer({ status: 'needsWater', endAt: null, pausedRemaining: 0 });
+      // endedAt: セットが終わった時刻（水やりが次の日になっても、終わった日の記録にする）
+      setTimer({ status: 'needsWater', endAt: null, pausedRemaining: 0, endedAt: timer.endAt });
     } else if (settings.autoStartNext) {
       const endAt = Date.now() + durationOf('work', settings) * 1000;
       notifyAt(endAt, 'work');
@@ -381,7 +386,8 @@ export function StudyProvider({ children }) {
     // 集中のセットを途中で終えて、そこまでの時間を記録する（水やりはなし）。記録した分数を返す
     finishEarly() {
       const d = dataRef.current;
-      if (d.timer.mode !== 'work' || (d.timer.status !== 'running' && d.timer.status !== 'paused')) return 0;
+      // もう時間になっていたときなどは -1（記録していない）
+      if (d.timer.mode !== 'work' || (d.timer.status !== 'running' && d.timer.status !== 'paused')) return -1;
       const total = durationOf('work', d.settings);
       const left = d.timer.status === 'running' ? Math.max(0, Math.ceil((d.timer.endAt - Date.now()) / 1000)) : d.timer.pausedRemaining ?? total;
       // のばした分もふくめて、実際に集中した時間
@@ -408,10 +414,11 @@ export function StudyProvider({ children }) {
     // 1セット終わったら水やり → 記録して、そのまま休憩を始める
     water() {
       const d = dataRef.current;
+      const at = d.timer.endedAt && d.timer.endedAt < Date.now() ? d.timer.endedAt : Date.now();
       const session = {
         id: newId(),
-        at: Date.now(),
-        date: dayKey(),
+        at,
+        date: dayKey(at),
         minutes: Math.max(d.settings.workMinutes, Math.round((d.timer.planned ?? 0) / 60)),
         subjectId: d.currentSubjectId,
         materialId: currentMaterialOf(d),
@@ -469,6 +476,8 @@ export function StudyProvider({ children }) {
         kind: 'stopwatch',
       };
       const waters = Math.floor(minutes / d.settings.workMinutes);
+      // セット数は水やりの回数と同じにする
+      session.sets = waters;
       const grown = growTree(d, waters);
       const next = {
         ...d,
@@ -532,7 +541,10 @@ export function StudyProvider({ children }) {
         const saved = parsed?.data ?? parsed;
         if (!saved || !Array.isArray(saved.sessions)) return false;
         cancelTimerEnd();
-        setData(mergeSaved(saved));
+        // 読み込んだ記録を、新しい記録としてタイムラインに流し直さない
+        sentSessions.current = null;
+        // プレミアムはこの端末の購入状況のまま。動いていたタイマーは持ちこさない（古い時刻のまま進んでしまうため）
+        setData({ ...mergeSaved(saved), premium: dataRef.current.premium, timer: INITIAL.timer, stopwatch: INITIAL.stopwatch });
         return true;
       } catch {
         return false;
@@ -547,7 +559,7 @@ export function StudyProvider({ children }) {
         ...d,
         forest: [...d.forest, { id: newId(), type: d.tree.type, color: d.tree.color, completedAt: Date.now() }],
         // 次も同じ種類。咲く色はまた運しだい（種えらびの画面で変えられる）
-        tree: { ...d.tree, water: 0, color: rollColor(d.tree.type, Math.random, d.lucky ? 5 : 1) },
+        tree: { ...d.tree, water: 0, color: rollColor(d.tree.type, Math.random, d.lucky ? 5 : 1), boosted: !!d.lucky },
         lucky: false,
         coins: (d.coins ?? 0) + COIN.plant,
       };
@@ -575,9 +587,12 @@ export function StudyProvider({ children }) {
     },
     // 育てる種類をえらぶ。咲く色はこのときに決まる（咲くまでのお楽しみ）
     setTreeType(type) {
-      update((d) =>
-        d.tree.type === type && !d.lucky ? {} : { tree: { ...d.tree, type, color: rollColor(type, Math.random, d.lucky ? 5 : 1) }, lucky: false }
-      );
+      update((d) => {
+        if (d.tree.type === type && !d.lucky) return {};
+        // 植えた直後に種を選び直すときは、さっき使ったおまもりの効果をそのまま使う
+        const boost = d.lucky || (d.tree.boosted && d.tree.water === 0);
+        return { tree: { ...d.tree, type, color: rollColor(type, Math.random, boost ? 5 : 1), boosted: !!boost }, lucky: false };
+      });
     },
 
     // ---- しずくコイン・ショップ・ミッション ----
@@ -603,7 +618,7 @@ export function StudyProvider({ children }) {
       if (id === 'fertilizer') {
         if (d.tree.water >= WATER_TO_COMPLETE) return false;
         const next = { ...d, items: { ...d.items, fertilizer: d.items.fertilizer - 1 }, tree: { ...d.tree, water: d.tree.water + 1 } };
-        celebrateGrowth(d, next, []);
+        // お祝いカードは出さない（ショップの画面の下に出て、あとのカードまで出なくなることがある）
         vibrate('success');
         setData(next);
         return true;
@@ -746,6 +761,12 @@ export function StudyProvider({ children }) {
         settings: { ...d.settings, blockedForests: [...new Set([...(d.settings.blockedForests ?? []), userId])] },
       }));
     },
+    // 通報した投稿・コメントを、自分の画面に出さないようにする（コメントは 'c:ID'）
+    hidePost(id) {
+      update((d) => ({
+        settings: { ...d.settings, hiddenPosts: [...new Set([...(d.settings.hiddenPosts ?? []), id])].slice(-300) },
+      }));
+    },
     unblockAllForests() {
       update((d) => ({ settings: { ...d.settings, blockedForests: [] } }));
     },
@@ -776,7 +797,9 @@ export function StudyProvider({ children }) {
     },
     resetAll() {
       cancelTimerEnd();
-      setData(INITIAL);
+      sentSessions.current = null;
+      // 買ったプレミアムは消さない
+      setData({ ...INITIAL, premium: dataRef.current.premium });
     },
   };
 

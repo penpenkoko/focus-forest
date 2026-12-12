@@ -45,7 +45,7 @@ export default function CalendarScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <ScreenHeader title={t('カレンダー', 'Calendar')} subtitle={t('がんばった日がひと目でわかる', 'See your hard-working days at a glance')} />
       <View style={styles.summary}>
-        <Summary label={t('今月のセット', 'Sets this month')} value={`${monthSets}`} unit={t('セット', '')} />
+        <Summary label={t('この月のセット', 'Sets')} value={`${monthSets}`} unit={t('セット', '')} />
         <Summary label={t('勉強時間', 'Study time')} value={hoursParts(monthMinutes).value} unit={hoursParts(monthMinutes).unit} />
         <Summary label={t('目標達成', 'Goal days')} value={`${goalDays}`} unit={t('日', '')} />
       </View>

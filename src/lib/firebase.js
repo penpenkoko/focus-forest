@@ -1,9 +1,10 @@
 // Firebase（Google Cloud）への接続。
 // 設定のしかたは docs/firebase-setup.md を見てください。
 
+import { t } from './i18n';
 import { Platform } from 'react-native';
-import { getApps, initializeApp } from 'firebase/app';
-import { browserLocalPersistence, getAuth, getReactNativePersistence, initializeAuth } from 'firebase/auth';
+import { deleteApp, getApps, initializeApp } from 'firebase/app';
+import { browserLocalPersistence, getAuth, getReactNativePersistence, initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,7 +28,7 @@ let services = null;
 
 // 必要になったときに1回だけ初期化する
 export function fb() {
-  if (!FIREBASE_READY) throw new Error('サーバーの準備がまだです');
+  if (!FIREBASE_READY) throw new Error(t('サーバーの準備がまだです', 'The server is not ready yet'));
   if (services) return services;
   const existing = getApps()[0];
   const app = existing ?? initializeApp(firebaseConfig);
@@ -42,4 +43,18 @@ export function fb() {
   }
   services = { app, auth, db: getFirestore(app), storage: getStorage(app) };
   return services;
+}
+
+// メールアドレスとパスワードが合っているかだけを確かめる（いまのログイン状態は変えない）。
+// ちがっていればエラーになる。別のアプリとして一時的につないで、すぐ閉じる
+export async function checkPassword(email, password) {
+  if (!FIREBASE_READY) throw new Error(t('サーバーの準備がまだです', 'The server is not ready yet'));
+  const app = initializeApp(firebaseConfig, `check-${Date.now()}`);
+  try {
+    const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+    await signInWithEmailAndPassword(auth, email, password);
+    await signOut(auth).catch(() => {});
+  } finally {
+    deleteApp(app).catch(() => {});
+  }
 }

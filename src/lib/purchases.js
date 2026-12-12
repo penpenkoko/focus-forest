@@ -13,6 +13,7 @@
 
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { t } from './i18n';
 
 export const PREMIUM_PRODUCT_ID = 'premium_lifetime';
 export const PREMIUM_ENTITLEMENT_ID = 'premium';
@@ -27,7 +28,7 @@ export const IS_TEST_PURCHASE = __DEV__ && !CAN_USE_STORE;
 // Web 版や、キーを入れていない公開版では false になり、「アプリ版で購入できます」と表示する
 export const PURCHASE_AVAILABLE = CAN_USE_STORE || IS_TEST_PURCHASE;
 
-const NOT_READY = '課金の設定がまだ完了していません';
+const notReady = () => t('課金の設定がまだ完了していません', 'Purchases are not set up yet');
 
 let Purchases = null;
 let configured = false;
@@ -84,12 +85,12 @@ export async function getPremiumPrice() {
 export async function purchasePremium() {
   const P = getPurchases();
   if (!P) {
-    if (!IS_TEST_PURCHASE) throw new Error(NOT_READY);
+    if (!IS_TEST_PURCHASE) throw new Error(notReady());
     await new Promise((resolve) => setTimeout(resolve, 600));
     return true;
   }
   const pkg = await findPremiumPackage(P);
-  if (!pkg) throw new Error('商品の情報を読み込めませんでした。通信状況を確認してください');
+  if (!pkg) throw new Error(t('商品の情報を読み込めませんでした。通信状況を確認してください', 'Could not load the product. Please check your connection.'));
   try {
     const { customerInfo } = await P.purchasePackage(pkg);
     return hasPremium(customerInfo);
@@ -103,7 +104,7 @@ export async function purchasePremium() {
 export async function restorePurchases() {
   const P = getPurchases();
   if (!P) {
-    if (!IS_TEST_PURCHASE) throw new Error(NOT_READY);
+    if (!IS_TEST_PURCHASE) throw new Error(notReady());
     await new Promise((resolve) => setTimeout(resolve, 600));
     return false;
   }

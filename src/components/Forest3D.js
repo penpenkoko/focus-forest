@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, PanResponder, PixelRatio, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, PanResponder, PixelRatio, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert } from '../lib/alert';
 import { GLView } from 'expo-gl';
 import { useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -415,8 +416,8 @@ export default function Forest3D({ forest, editing = false, onMove, onTouching, 
       )}
       {forest.length === 0 && (
         <View style={styles.emptyBox} pointerEvents="none">
-          <Text style={styles.empty}>まだ何も植えていません</Text>
-          <Text style={styles.emptySub}>勉強して花や木を育てると、ここに植えられます</Text>
+          <Text style={styles.empty}>{t('まだ何も植えていません', 'Nothing planted yet')}</Text>
+          <Text style={styles.emptySub}>{t('勉強して花や木を育てると、ここに植えられます', 'Study to grow flowers and trees, then plant them here')}</Text>
         </View>
       )}
       <View style={[styles.tools, { top: toolsTop }]}>
@@ -434,7 +435,7 @@ export default function Forest3D({ forest, editing = false, onMove, onTouching, 
       </View>
       {editing && (
         <View style={styles.editBadge} pointerEvents="none">
-          <Text style={styles.editBadgeText}>植えかえ中</Text>
+          <Text style={styles.editBadgeText}>{t('植えかえ中', 'Rearranging')}</Text>
         </View>
       )}
     </View>

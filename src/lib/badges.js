@@ -1,6 +1,6 @@
 import { normalizeType } from './treeStages';
 import { dexSummary } from './collection';
-import { longestStreak, totalsByDay } from './stats';
+import { longestStreak, setsOf, totalsByDay } from './stats';
 import { t } from './i18n';
 
 // バッジ（実績）。check が true になったら獲得。desc は1行に収まる短さにする
@@ -28,7 +28,7 @@ export const BADGES = [
 export function earnedBadgeIds({ sessions, forest, settings }) {
   const days = Object.values(totalsByDay(sessions));
   const summary = {
-    totalSets: sessions.filter((s) => s.kind !== 'partial').length,
+    totalSets: sessions.reduce((n, s) => n + setsOf(s), 0),
     totalMinutes: sessions.reduce((sum, s) => sum + s.minutes, 0),
     bestDaySets: Math.max(0, ...days.map((d) => d.sets)),
     longestStreak: longestStreak(sessions),

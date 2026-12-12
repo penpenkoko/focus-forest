@@ -2,7 +2,7 @@ rules_version = '2';
 
 // 「勉強の木」の Firestore のルール。
 // だれでも見られるのは森・投稿・コメント。書きかえられるのは本人だけ。
-// いいね数・コメント数は、だれでも「1つ増やす／減らす」だけできる。
+// いいね数は自分の「いいね」といっしょにだけ、コメント数は「1つ増やす／減らす」だけできる。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -11,16 +11,46 @@ service cloud.firestore {
     function okNickname(n) { return n is string && n.size() >= 1 && n.size() <= 12; }
     function okText(t, max) { return t == null || (t is string && t.size() <= max); }
 
+    function okNum(n, max) { return n == null || (n is number && n >= 0 && n <= max); }
+    // 写真は、このアプリの保存先（posts/自分のID/）に上げたものだけ
+    function okImage(u) {
+      return u == null
+        || (u is string && u.size() <= 600
+          && u.matches('https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/posts%2F' + request.auth.uid + '%2F.*'));
+    }
+    // 投稿の中身（作るとき・本人が直すとき共通）。決めた項目だけ、決めた長さまで
+    function okPost(d) {
+      return d.keys().hasOnly(['uid', 'kind', 'nickname', 'text', 'imageUrl', 'subject', 'subjectColor', 'material', 'minutes', 'sessionId', 'likeCount', 'commentCount', 'createdAt'])
+        && d.uid == request.auth.uid
+        && d.get('kind', 'study') in ['study', 'text']
+        && okNickname(d.nickname)
+        && okText(d.get('text', null), 300)
+        && okText(d.get('subject', null), 30)
+        && okText(d.get('subjectColor', null), 9)
+        && okText(d.get('material', null), 60)
+        && okText(d.get('sessionId', null), 60)
+        && okNum(d.get('minutes', null), 100000)
+        && okImage(d.get('imageUrl', null))
+        // 未来の時刻にして、タイムラインの先頭に居座ることはできない（時計のずれは1時間まで許す）
+        && d.createdAt is timestamp
+        && d.createdAt <= request.time + duration.value(1, 'h');
+    }
+
     // ---- 公開された森（ドキュメントID = ユーザーID）----
     match /forests/{uid} {
       allow read: if signedIn();
       allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'trees', 'treeCount', 'totalMinutes', 'current', 'updatedAt'])
         && request.resource.data.uid == uid
         && okNickname(request.resource.data.nickname)
         && request.resource.data.treeCount is int
+        && request.resource.data.treeCount >= 0
         && request.resource.data.treeCount < 100000
         && request.resource.data.trees is list
-        && request.resource.data.trees.size() <= 2000;
+        && request.resource.data.trees.size() <= 2000
+        && okNum(request.resource.data.get('totalMinutes', null), 10000000)
+        && (request.resource.data.get('current', null) == null || request.resource.data.current is map)
+        && request.resource.data.updatedAt == request.time;
       allow delete: if isMe(uid);
     }
 
@@ -29,27 +59,33 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && okNickname(request.resource.data.nickname)
-        && okText(request.resource.data.get('text', null), 300)
-        && okText(request.resource.data.get('subject', null), 30)
-        && okText(request.resource.data.get('material', null), 60)
+        && okPost(request.resource.data)
         && request.resource.data.get('likeCount', 0) == 0
         && request.resource.data.get('commentCount', 0) == 0;
 
       // 本人：数（いいね・コメント）以外を書きかえられる
-      // ほかの人：いいね数かコメント数を ±1 するだけ
+      // ほかの人：いいね数は、自分の「いいね」を同時につける／はずすときだけ ±1 できる
+      //           コメント数は ±1 だけ（0より小さくはできない）
       allow update: if signedIn() && (
         (isMe(resource.data.uid)
-          && request.resource.data.uid == resource.data.uid
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'commentCount'])
-          && okText(request.resource.data.get('text', null), 300))
+          && okPost(request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'commentCount']))
         ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
-          && (request.resource.data.likeCount - resource.data.get('likeCount', 0)) in [1, -1])
+          && (
+            (request.resource.data.likeCount - resource.data.get('likeCount', 0) == 1
+              && !exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+            ||
+            (request.resource.data.likeCount - resource.data.get('likeCount', 0) == -1
+              && request.resource.data.likeCount >= 0
+              && exists(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid))
+              && !existsAfter(/databases/$(database)/documents/posts/$(postId)/likes/$(request.auth.uid)))
+          ))
         ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
-          && (request.resource.data.commentCount - resource.data.get('commentCount', 0)) in [1, -1])
+          && (request.resource.data.commentCount - resource.data.get('commentCount', 0)) in [1, -1]
+          && request.resource.data.commentCount >= 0)
       );
 
       allow delete: if isMe(resource.data.uid);
@@ -57,18 +93,21 @@ service cloud.firestore {
       // いいね（ドキュメントID = いいねした人のID）
       match /likes/{uid} {
         allow read: if signedIn();
-        allow create, delete: if isMe(uid);
+        allow create: if isMe(uid) && request.resource.data.keys().hasOnly(['createdAt']);
+        allow delete: if isMe(uid);
       }
 
       // コメント
       match /comments/{commentId} {
         allow read: if signedIn();
         allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid', 'nickname', 'text', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && okNickname(request.resource.data.nickname)
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 200;
+          && request.resource.data.text.size() <= 200
+          && request.resource.data.createdAt == request.time;
         // 消せるのは、書いた本人か、投稿した本人
         allow delete: if isMe(resource.data.uid)
           || isMe(get(/databases/$(database)/documents/posts/$(postId)).data.uid);

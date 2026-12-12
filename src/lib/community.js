@@ -26,6 +26,7 @@ import {
   getDocs,
   increment,
   limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -36,7 +37,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { fb, FIREBASE_READY, STORAGE_READY } from './firebase';
+import { checkPassword, fb, FIREBASE_READY, STORAGE_READY } from './firebase';
+import { t } from './i18n';
 
 // 写真つきの投稿ができるか（写真の保存先を用意するまではオフ）
 export const PHOTO_READY = STORAGE_READY;
@@ -64,20 +66,31 @@ function waitForAuth() {
 }
 
 // いまのユーザー（いなければゲストとして入る）
+let signingIn = null;
 async function currentUser() {
   const { auth } = fb();
   await withTimeout(waitForAuth());
   if (auth.currentUser) return auth.currentUser;
-  const cred = await withTimeout(signInAnonymously(auth));
-  return cred.user;
+  // 画面を開いたときに何か所から同時によばれても、ゲストは1人だけ作る
+  if (!signingIn) {
+    signingIn = signInAnonymously(auth).finally(() => {
+      signingIn = null;
+    });
+  }
+  const cred = await withTimeout(signingIn);
+  return auth.currentUser ?? cred.user;
 }
 
 // 通信が返ってこないときは、15秒でエラーにする（ずっと読みこみ中にならないように）
 function withTimeout(promise, ms = 15000) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('サーバーにつながりませんでした')), ms)),
-  ]);
+  let id;
+  const timer = new Promise((_, reject) => {
+    id = setTimeout(
+      () => reject(new Error(t('サーバーにつながりませんでした。電波のよいところでもう一度ためしてください', 'Could not reach the server. Please try again with a better connection.'))),
+      ms
+    );
+  });
+  return Promise.race([promise, timer]).finally(() => clearTimeout(id));
 }
 
 export async function myUserId() {
@@ -97,34 +110,34 @@ export async function getAccount() {
   return { loggedIn: !!user && !user.isAnonymous, email: user?.email ?? null };
 }
 
-// エラーをわかりやすい日本語にする
+// エラーをわかりやすい文にする
 export function authErrorText(e) {
   const code = e?.code ?? '';
   const map = {
-    'auth/invalid-email': 'メールアドレスの形がちがいます',
-    'auth/email-already-in-use': 'このメールアドレスはもう登録されています。「ログイン」からどうぞ',
-    'auth/credential-already-in-use': 'このメールアドレスはもう登録されています。「ログイン」からどうぞ',
-    'auth/weak-password': 'パスワードは6文字以上にしてください',
-    'auth/invalid-credential': 'メールアドレスかパスワードがちがいます',
-    'auth/wrong-password': 'メールアドレスかパスワードがちがいます',
-    'auth/user-not-found': 'このメールアドレスは登録されていません',
-    'auth/too-many-requests': '何回も失敗したので、少し時間をおいてください',
-    'auth/network-request-failed': 'インターネットにつながっていません',
-    'auth/operation-not-allowed': 'サーバーでこのログイン方法がオフになっています',
-    'auth/admin-restricted-operation': 'サーバーで「匿名ログイン」がオフになっています',
-    'auth/missing-password': 'パスワードを入れてください',
-    'auth/requires-recent-login': 'もう一度ログインしてから、やり直してください',
+    'auth/invalid-email': t('メールアドレスの形がちがいます', 'That email address is not valid'),
+    'auth/email-already-in-use': t('このメールアドレスはもう登録されています。「ログイン」からどうぞ', 'This email is already registered. Please sign in instead.'),
+    'auth/credential-already-in-use': t('このメールアドレスはもう登録されています。「ログイン」からどうぞ', 'This email is already registered. Please sign in instead.'),
+    'auth/weak-password': t('パスワードは6文字以上にしてください', 'Password must be at least 6 characters'),
+    'auth/invalid-credential': t('メールアドレスかパスワードがちがいます', 'Wrong email or password'),
+    'auth/wrong-password': t('メールアドレスかパスワードがちがいます', 'Wrong email or password'),
+    'auth/user-not-found': t('このメールアドレスは登録されていません', 'This email is not registered'),
+    'auth/too-many-requests': t('何回も失敗したので、少し時間をおいてください', 'Too many attempts. Please wait a while.'),
+    'auth/network-request-failed': t('インターネットにつながっていません', 'No internet connection'),
+    'auth/operation-not-allowed': t('サーバーでこのログイン方法がオフになっています', 'This sign-in method is turned off on the server'),
+    'auth/admin-restricted-operation': t('サーバーで「匿名ログイン」がオフになっています', 'Guest sign-in is turned off on the server'),
+    'auth/missing-password': t('パスワードを入れてください', 'Enter your password'),
+    'auth/requires-recent-login': t('もう一度ログインしてから、やり直してください', 'Please sign in again and retry'),
   };
   const more = {
-    'permission-denied': 'サーバーに断られました（ニックネームは12文字まで・文は300文字までです）',
-    unavailable: 'サーバーにつながりませんでした。電波のよいところでもう一度ためしてください',
-    'storage/unauthorized': '写真を保存できませんでした',
-    'storage/unknown': '写真を保存できませんでした（写真の保存先がまだ準備中です）',
-    'storage/retry-limit-exceeded': '写真を保存できませんでした。もう一度ためしてください',
+    'permission-denied': t('サーバーに断られました。アプリを開き直して、もう一度ためしてください', 'The server refused the request. Please reopen the app and try again.'),
+    unavailable: t('サーバーにつながりませんでした。電波のよいところでもう一度ためしてください', 'Could not reach the server. Please try again with a better connection.'),
+    'storage/unauthorized': t('写真を保存できませんでした', 'Could not save the photo'),
+    'storage/unknown': t('写真を保存できませんでした', 'Could not save the photo'),
+    'storage/retry-limit-exceeded': t('写真を保存できませんでした。もう一度ためしてください', 'Could not save the photo. Please try again.'),
   };
   if (map[code] ?? more[code]) return map[code] ?? more[code];
   // 知らないエラーは、原因がわかるようにコードもつけて出す
-  const detail = e?.message ?? 'うまくいきませんでした';
+  const detail = e?.message ?? t('うまくいきませんでした', 'Something went wrong');
   return code && !detail.includes(code) ? `${detail}（${code}）` : detail;
 }
 
@@ -136,7 +149,7 @@ export async function createAccount(email, password) {
     const res = await linkWithCredential(user, cred);
     return { email: res.user.email, uid: res.user.uid, linked: true };
   }
-  throw new Error('すでにログインしています');
+  throw new Error(t('すでにログインしています', 'You are already signed in'));
 }
 
 // 登録ずみのアカウントでログインする（別の端末で使うとき）
@@ -144,11 +157,14 @@ export async function signIn(email, password) {
   const { auth } = fb();
   await waitForAuth();
   const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
-  const res = await signInWithEmailAndPassword(auth, email.trim(), password);
-  // ゲストのときに公開していた森は消しておく（ログイン後にあらためて公開される）
-  if (guest && guest.uid !== res.user.uid) {
-    deleteDoc(doc(fb().db, 'forests', guest.uid)).catch(() => {});
+  if (guest) {
+    // ゲストのときの投稿・コメント・いいね・公開した森は、ログインしたあとでは消せなくなる（別の人あつかいになる）。
+    // だから、パスワードが合っているのを先に確かめてから、ゲストのうちに消しておく
+    await checkPassword(email.trim(), password);
+    await deleteServerData(guest.uid).catch(() => {});
+    await deleteUser(guest).catch(() => {});
   }
+  const res = await signInWithEmailAndPassword(auth, email.trim(), password);
   return { email: res.user.email, uid: res.user.uid };
 }
 
@@ -157,48 +173,69 @@ export async function resetPassword(email) {
 }
 
 export async function logout() {
-  await signOut(fb().auth);
+  const { auth, db } = fb();
+  // ログアウトすると公開の設定がオフになるので、公開していた森も消しておく
+  if (auth.currentUser) await withTimeout(deleteDoc(doc(db, 'forests', auth.currentUser.uid)), 5000).catch(() => {});
+  await signOut(auth);
+}
+
+// 500件ずつ、なくなるまでくり返す（数が多くても残さない）
+async function forEachDoc(makeQuery, fn) {
+  for (let round = 0; round < 40; round++) {
+    const snap = await getDocs(makeQuery());
+    for (const d of snap.docs) await fn(d);
+    if (snap.size < 500) return;
+  }
 }
 
 // ---- アカウントと公開したデータの削除 ----
 // サーバーにある自分のデータ（いいね・コメント・投稿と写真・公開した森・バックアップ）をすべて消し、
 // 最後にアカウント（ゲストのIDもふくむ）も消す。登録している人は、本人確認のためにパスワードがいる。
 export async function deleteMyCommunityData(password) {
-  const { auth, db, storage } = fb();
+  const { auth } = fb();
   await withTimeout(waitForAuth());
   const user = auth.currentUser;
   if (!user) return;
   if (!user.isAnonymous) {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password ?? ''));
   }
-  const uid = user.uid;
+  await deleteServerData(user.uid);
+  await deleteUser(user);
+  authReady = null;
+}
+
+// その人（いまログインしている本人）がサーバーに置いたデータをすべて消す
+async function deleteServerData(uid) {
+  const { db, storage } = fb();
 
   // いいね（相手の投稿のいいね数も1つ減らす）
-  const likes = await getDocs(query(collection(db, 'users', uid, 'likes'), limit(500)));
-  for (const l of likes.docs) {
-    await unlikePost(l.id).catch(() => deleteDoc(l.ref).catch(() => {}));
-  }
+  await forEachDoc(
+    () => query(collection(db, 'users', uid, 'likes'), limit(500)),
+    (l) => unlikePost(l.id).catch(() => deleteDoc(l.ref).catch(() => {}))
+  );
 
   // ほかの人の投稿に書いたコメントもふくめて、自分のコメントをすべて消す
-  const comments = await getDocs(query(collectionGroup(db, 'comments'), where('uid', '==', uid), limit(500)));
-  for (const c of comments.docs) {
-    const batch = writeBatch(db);
-    batch.delete(c.ref);
-    batch.update(c.ref.parent.parent, { commentCount: increment(-1) });
-    await batch.commit().catch(() => deleteDoc(c.ref));
-  }
+  await forEachDoc(
+    () => query(collectionGroup(db, 'comments'), where('uid', '==', uid), limit(500)),
+    (c) => {
+      const batch = writeBatch(db);
+      batch.delete(c.ref);
+      batch.update(c.ref.parent.parent, { commentCount: increment(-1) });
+      return batch.commit().catch(() => deleteDoc(c.ref));
+    }
+  );
 
   // 投稿と写真
-  const posts = await getDocs(query(collection(db, 'posts'), where('uid', '==', uid), limit(500)));
-  for (const p of posts.docs) {
-    if (p.data().imageUrl) await deleteObject(ref(storage, `posts/${uid}/${p.id}.jpg`)).catch(() => {});
-    await deleteDoc(p.ref);
-  }
+  await forEachDoc(
+    () => query(collection(db, 'posts'), where('uid', '==', uid), limit(500)),
+    async (p) => {
+      if (p.data().imageUrl) await deleteObject(ref(storage, `posts/${uid}/${p.id}.jpg`)).catch(() => {});
+      await deleteDoc(p.ref);
+    }
+  );
 
   await deleteDoc(doc(db, 'forests', uid));
   await deleteDoc(doc(db, 'users', uid));
-  await deleteUser(user);
-  authReady = null;
 }
 
 // ---- 記録のバックアップ（本登録した人だけ） ----
@@ -206,14 +243,14 @@ export async function deleteMyCommunityData(password) {
 export async function uploadUserData(data) {
   const user = await currentUser();
   if (user.isAnonymous) return;
-  await setDoc(doc(fb().db, 'users', user.uid), { json: JSON.stringify(data), updatedAt: serverTimestamp() });
+  await withTimeout(setDoc(doc(fb().db, 'users', user.uid), { json: JSON.stringify(data), updatedAt: serverTimestamp() }), 20000);
 }
 
 // サーバーにあるバックアップ { data, updated_at }（なければ null）
 export async function downloadUserData() {
   const user = await currentUser();
   if (user.isAnonymous) return null;
-  const snap = await getDoc(doc(fb().db, 'users', user.uid));
+  const snap = await withTimeout(getDoc(doc(fb().db, 'users', user.uid)), 20000);
   if (!snap.exists()) return null;
   const v = snap.data();
   return { data: JSON.parse(v.json), updated_at: v.updatedAt?.toDate?.().toISOString() ?? null };
@@ -232,17 +269,17 @@ export function hasBadText(text) {
 // ニックネームに問題があればエラーの文を返す（問題なければ null）
 export function checkNickname(name) {
   const n = name.trim();
-  if (!n) return 'ニックネームを入れてください';
-  if (n.length > 12) return 'ニックネームは12文字までです';
-  if (hasBadText(n)) return 'その言葉は使えません（URL・メールアドレス・電話番号も使えません）';
+  if (!n) return t('ニックネームを入れてください', 'Enter a nickname');
+  if (n.length > 12) return t('ニックネームは12文字までです', 'Nicknames can be up to 12 characters');
+  if (hasBadText(n)) return t('その言葉は使えません（URL・メールアドレス・電話番号も使えません）', 'That word is not allowed (no URLs, email addresses or phone numbers either)');
   return null;
 }
 
 // 投稿・コメントの文のチェック
 export function checkPostText(text, max = 300) {
-  const t = text.trim();
-  if (t.length > max) return `${max}文字までです`;
-  if (hasBadText(t)) return '使えない言葉・URL・メールアドレス・電話番号が入っています';
+  const body = text.trim();
+  if (body.length > max) return t(`${max}文字までです`, `Up to ${max} characters`);
+  if (hasBadText(body)) return t('使えない言葉・URL・メールアドレス・電話番号が入っています', 'It contains a word, URL, email address or phone number that is not allowed');
   return null;
 }
 
@@ -276,7 +313,7 @@ function toForest(snap) {
   return {
     user_id: snap.id,
     nickname: f.nickname,
-    trees: f.trees ?? [],
+    trees: (Array.isArray(f.trees) ? f.trees : []).filter((x) => x && typeof x.type === 'string'),
     tree_count: f.treeCount ?? 0,
     total_minutes: f.totalMinutes ?? 0,
     current: f.current ?? null,
@@ -290,7 +327,7 @@ export function buildPublicForest(data, nickname) {
   const totalMinutes = data.sessions.reduce((sum, s) => sum + s.minutes, 0);
   return {
     nickname: nickname.trim(),
-    trees: data.forest.map((t) => ({ id: t.id, type: t.type, ...(t.color && { color: t.color }), ...(t.pos && { pos: t.pos }) })),
+    trees: data.forest.map((f) => ({ id: f.id, type: f.type, ...(f.color && { color: f.color }), ...(f.pos && { pos: f.pos }) })),
     treeCount: data.forest.length,
     totalMinutes,
     current: { type: data.tree.type, water: data.tree.water },
@@ -300,12 +337,12 @@ export function buildPublicForest(data, nickname) {
 
 export async function publishForest(data, nickname) {
   const user = await currentUser();
-  await setDoc(doc(fb().db, 'forests', user.uid), { uid: user.uid, ...buildPublicForest(data, nickname) });
+  await withTimeout(setDoc(doc(fb().db, 'forests', user.uid), { uid: user.uid, ...buildPublicForest(data, nickname) }), 20000);
 }
 
 export async function unpublishForest() {
   const user = await currentUser();
-  await deleteDoc(doc(fb().db, 'forests', user.uid));
+  await withTimeout(deleteDoc(doc(fb().db, 'forests', user.uid)), 20000);
 }
 
 // order: 'recent'（最近更新）| 'trees'（木が多い）| 'minutes'（勉強時間が長い）
@@ -337,9 +374,10 @@ export async function postSession(session, { subjects, materials, nickname, incl
       kind: 'study',
       sessionId: session.id,
       nickname: nickname.trim(),
-      subject: subject?.name ?? 'その他',
+      // サーバーの決まり（科目30文字・教材60文字まで）に合わせて切る
+      subject: (subject?.name ?? t('その他', 'Other')).slice(0, 30),
       subjectColor: subject?.color ?? '#8C918A',
-      material: material?.name ?? null,
+      material: material?.name?.slice(0, 60) ?? null,
       minutes: session.minutes,
       text,
       createdAt: Timestamp.fromMillis(session.at),
@@ -359,39 +397,49 @@ async function uploadImage(uid, postId, uri) {
   const blob = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.onload = () => resolve(xhr.response);
-    xhr.onerror = () => reject(new Error('写真を読みこめませんでした'));
+    xhr.onerror = () => reject(new Error(t('写真を読みこめませんでした', 'Could not read the photo')));
     xhr.responseType = 'blob';
     xhr.open('GET', uri, true);
     xhr.send(null);
   });
+  // サーバーに置けるのは3MBまで
+  if (blob.size > 3 * 1024 * 1024) {
+    blob.close?.();
+    throw new Error(t('写真が大きすぎます。別の写真か、小さく切りとった写真でためしてください', 'The photo is too large. Try another photo or crop it smaller.'));
+  }
   const r = ref(fb().storage, `posts/${uid}/${postId}.jpg`);
   await uploadBytes(r, blob, { contentType: 'image/jpeg' });
   blob.close?.();
   return getDownloadURL(r);
 }
 
+// 新しい投稿のID。投稿の前に決めておくと、通信に失敗してやり直しても同じ投稿が2つできない
+export function newPostId() {
+  return doc(collection(fb().db, 'posts')).id;
+}
+
 // 自分で書いて投稿する。session をつけると、その勉強の記録（科目・時間）がつく
-export async function createPost({ text, imageUri, session, subjects = [], materials = [], nickname }) {
+export async function createPost({ text, imageUri, session, subjects = [], materials = [], nickname, postId }) {
   const user = await currentUser();
-  const postRef = doc(collection(fb().db, 'posts'));
+  const postRef = postId ? doc(fb().db, 'posts', postId) : doc(collection(fb().db, 'posts'));
   const subject = session && subjects.find((s) => s.id === session.subjectId);
   const material = session && materials.find((m) => m.id === session.materialId);
   const imageUrl = imageUri && STORAGE_READY ? await uploadImage(user.uid, postRef.id, imageUri) : null;
-  await setDoc(postRef, {
+  await withTimeout(setDoc(postRef, {
     uid: user.uid,
     kind: 'text',
     nickname: nickname.trim(),
     text: text.trim() || null,
     imageUrl,
-    subject: subject?.name ?? null,
+    subject: subject?.name?.slice(0, 30) ?? null,
     subjectColor: subject?.color ?? '#8C918A',
-    material: material?.name ?? null,
+    material: material?.name?.slice(0, 60) ?? null,
     minutes: session?.minutes ?? null,
     sessionId: session?.id ?? null,
     likeCount: 0,
     commentCount: 0,
     createdAt: serverTimestamp(),
-  });
+  }), 20000);
   return postRef.id;
 }
 
@@ -414,7 +462,13 @@ export async function listTimeline({ limit: max = 50, userId } = {}) {
   await currentUser();
   const col = collection(fb().db, 'posts');
   if (userId) {
-    // 並べかえは端末側でする（サーバー側の追加設定がいらないように）
+    try {
+      // 新しい順（firebase/firestore.indexes.json の「uid + createdAt」の索引を使う）
+      const snap = await getDocs(query(col, where('uid', '==', userId), orderBy('createdAt', 'desc'), limit(max)));
+      return snap.docs.map(toPost);
+    } catch {
+      // 索引がまだできていないときは、前のやり方（端末側で並べかえ）で読む
+    }
     const snap = await getDocs(query(col, where('uid', '==', userId), limit(100)));
     return snap.docs
       .map(toPost)
@@ -426,16 +480,22 @@ export async function listTimeline({ limit: max = 50, userId } = {}) {
 }
 
 // タイムラインをリアルタイムで受けとる。やめるときは返り値の関数をよぶ
-export function listenTimeline(onChange, onError, max = 60) {
+// userId を指定すると、その人の投稿だけ（「自分の投稿」用）
+export function listenTimeline(onChange, onError, max = 60, userId = null) {
   let unsub = () => {};
   let stopped = false;
   currentUser()
     .then(() => {
       if (stopped) return;
+      const col = collection(fb().db, 'posts');
       unsub = onSnapshot(
-        query(collection(fb().db, 'posts'), orderBy('createdAt', 'desc'), limit(max)),
+        userId ? query(col, where('uid', '==', userId), orderBy('createdAt', 'desc'), limit(max)) : query(col, orderBy('createdAt', 'desc'), limit(max)),
         (snap) => onChange(snap.docs.map(toPost)),
-        (e) => onError?.(e)
+        (e) => {
+          // 索引がまだできていないときは、1回だけふつうに読む
+          if (userId && !stopped) listTimeline({ userId, limit: max }).then((rows) => !stopped && onChange(rows), () => onError?.(e));
+          else onError?.(e);
+        }
       );
     })
     .catch((e) => onError?.(e));
@@ -463,7 +523,11 @@ export async function likePost(postId) {
   batch.set(mine, { createdAt: serverTimestamp() });
   batch.set(doc(db, 'posts', postId, 'likes', user.uid), { createdAt: serverTimestamp() });
   batch.update(doc(db, 'posts', postId), { likeCount: increment(1) });
-  await batch.commit();
+  // 前のいいねの記録が半分だけ残っていて断られたときは、自分の一覧だけ直す
+  await withTimeout(batch.commit(), 20000).catch((e) => {
+    if (e?.code !== 'permission-denied') throw e;
+    return setDoc(mine, { createdAt: serverTimestamp() });
+  });
 }
 
 export async function unlikePost(postId) {
@@ -475,7 +539,10 @@ export async function unlikePost(postId) {
   batch.delete(mine);
   batch.delete(doc(db, 'posts', postId, 'likes', user.uid));
   batch.update(doc(db, 'posts', postId), { likeCount: increment(-1) });
-  await batch.commit();
+  await withTimeout(batch.commit(), 20000).catch((e) => {
+    if (e?.code !== 'permission-denied') throw e;
+    return deleteDoc(mine);
+  });
 }
 
 // ---- コメント ----
@@ -487,7 +554,7 @@ export function listenComments(postId, onChange, onError) {
     .then(() => {
       if (stopped) return;
       unsub = onSnapshot(
-        query(collection(fb().db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc'), limit(200)),
+        query(collection(fb().db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc'), limitToLast(200)),
         (snap) =>
           onChange(
             snap.docs.map((d) => {
@@ -512,7 +579,7 @@ export async function addComment(postId, text, nickname) {
   const batch = writeBatch(db);
   batch.set(c, { uid: user.uid, nickname: nickname.trim(), text: text.trim(), createdAt: serverTimestamp() });
   batch.update(doc(db, 'posts', postId), { commentCount: increment(1) });
-  await batch.commit();
+  await withTimeout(batch.commit(), 20000);
 }
 
 export async function deleteComment(postId, commentId) {

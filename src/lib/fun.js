@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { setsOf } from './stats';
 // 森をもっと楽しくするしくみ：しずくコイン・ショップ・毎日のミッション・天気と季節
 
 // ---- しずくコイン ----
@@ -110,7 +111,7 @@ export function missionContext(study) {
   const daily = study.daily?.date === today ? study.daily : { flags: {}, claimed: {}, login: false };
   return {
     ctx: {
-      sets: list.reduce((n, s) => n + Math.max(1, Math.floor(s.minutes / study.settings.workMinutes)), 0),
+      sets: list.reduce((n, s) => n + setsOf(s), 0),
       minutes: list.reduce((n, s) => n + s.minutes, 0),
       flags: daily.flags,
     },

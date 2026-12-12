@@ -1,4 +1,4 @@
-import { dayKey, todayTotals, totalsByDay } from './stats';
+import { dayKey, setsOf, todayTotals, totalsByDay } from './stats';
 
 function pad(n) {
   return String(n).padStart(2, '0');
@@ -50,7 +50,7 @@ export function startOfWeek(date = new Date()) {
 export function weeklyGoalStatus(sessions, settings) {
   const goal = settings.weeklyGoal;
   const from = dayKey(startOfWeek());
-  const done = sessions.filter((s) => s.date >= from).length;
+  const done = sessions.reduce((n, s) => n + (s.date >= from ? setsOf(s) : 0), 0);
   const remainingSets = Math.max(0, goal - done);
   const daysLeft = 7 - ((new Date().getDay() + 6) % 7); // 今日をふくむ
   const perDay = Math.ceil(remainingSets / daysLeft);

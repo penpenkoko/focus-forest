@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { colors } from '../lib/theme';
+import { t } from '../lib/i18n';
 
 const ACCESSORY_ID = 'keyboard-done-bar';
 // 入力欄とキーボードの間にあける余白
@@ -93,7 +94,7 @@ export function KeyboardAwareScroll({ children, contentContainerStyle, ...rest }
         <InputAccessoryView nativeID={ACCESSORY_ID}>
           <View style={styles.bar}>
             <Pressable onPress={Keyboard.dismiss} hitSlop={10} style={styles.doneBtn}>
-              <Text style={styles.doneText}>完了</Text>
+              <Text style={styles.doneText}>{t('完了', 'Done')}</Text>
             </Pressable>
           </View>
         </InputAccessoryView>

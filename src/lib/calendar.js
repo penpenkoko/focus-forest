@@ -13,12 +13,14 @@ export function dayIllustration(sets, goal) {
 export const LEVEL_BG = ['transparent', '#F1F7EC', '#E2F0D9', '#C9E6B8', '#FBE3EA'];
 
 export function calendarLegend(goal) {
-  return [
-    { emoji: '🌱', text: t('すこし勉強', 'A little study'), range: t('1セット〜', '1+ sets') },
-    { emoji: '🌿', text: t('もう少しで目標', 'Almost there'), range: t(`${Math.ceil(goal / 2)}セット〜`, `${Math.ceil(goal / 2)}+ sets`) },
-    { emoji: '🌳', text: t('目標達成', 'Goal reached'), range: t(`${goal}セット〜`, `${goal}+ sets`) },
-    { emoji: '🌸', text: t('目標の2倍', 'Double the goal'), range: t(`${goal * 2}セット〜`, `${goal * 2}+ sets`) },
+  const rows = [
+    { emoji: '🌱', at: 1, text: t('すこし勉強', 'A little study'), range: t('1セット〜', '1+ sets') },
+    { emoji: '🌿', at: Math.ceil(goal / 2), text: t('もう少しで目標', 'Almost there'), range: t(`${Math.ceil(goal / 2)}セット〜`, `${Math.ceil(goal / 2)}+ sets`) },
+    { emoji: '🌳', at: goal, text: t('目標達成', 'Goal reached'), range: t(`${goal}セット〜`, `${goal}+ sets`) },
+    { emoji: '🌸', at: goal * 2, text: t('目標の2倍', 'Double the goal'), range: t(`${goal * 2}セット〜`, `${goal * 2}+ sets`) },
   ];
+  // 目標が小さいと同じセット数の行ができるので、実際に出るほう（上の段階）だけ残す
+  return rows.filter((r, i) => i === rows.length - 1 || r.at < rows[i + 1].at);
 }
 
 // 月曜はじまりのカレンダー。null は空白マス

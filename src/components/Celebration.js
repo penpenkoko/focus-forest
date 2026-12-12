@@ -63,7 +63,7 @@ export default function Celebration() {
   let message;
   if (celebration.kind === 'stage') {
     const s = celebration.stage;
-    art = <GrowingTreeArt water={celebration.water} type={celebration.type} width={130} height={130} />;
+    art = <GrowingTreeArt water={celebration.water} type={celebration.type} color={celebration.color} width={130} height={130} />;
     title = t(`${s.name}に成長しました！`, `It grew into: ${s.name}!`);
     message = stageMessage(s.name);
   } else if (celebration.kind === 'forest') {

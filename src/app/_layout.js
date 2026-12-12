@@ -8,6 +8,7 @@ import { LanguageGate } from '../components/LanguagePicker';
 import { t } from '../lib/i18n';
 import Celebration from '../components/Celebration';
 import SoundController from '../components/SoundController';
+import AlertHost from '../components/AlertHost';
 import { colors } from '../lib/theme';
 
 // 画面の一覧。言語が変わったら、見出しも変える
@@ -57,6 +58,7 @@ export default function RootLayout() {
       <Celebration />
       <SoundController />
       <LanguageGate />
+      <AlertHost />
     </StudyProvider>
   );
 }

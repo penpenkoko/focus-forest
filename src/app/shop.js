@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../lib/alert';
 import { useStudy } from '../state/StudyContext';
 import { colors } from '../lib/theme';
 import { COIN, SHOP } from '../lib/fun';

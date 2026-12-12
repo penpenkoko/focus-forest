@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
@@ -51,6 +52,9 @@ export default function MaterialsScreen() {
   const groups = subjects
     .map((s) => ({ subject: s, items: list.filter((m) => m.subjectId === s.id) }))
     .filter((g) => g.items.length > 0);
+  // 科目を消したあとに残った教材も、ここから片づけられるようにする
+  const orphans = picking ? [] : list.filter((m) => !subjects.some((s) => s.id === m.subjectId));
+  if (orphans.length) groups.push({ subject: { id: '_deleted', name: t('削除した科目', 'Deleted subject'), color: colors.faint }, items: orphans });
 
   return (
     <KeyboardAwareScroll contentContainerStyle={styles.content}>

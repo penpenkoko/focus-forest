@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,7 +10,7 @@ import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors } from '../../lib/theme';
 import { formatMinutes } from '../../lib/stats';
 import { formatClock } from '../../lib/goals';
-import { authErrorText, checkPostText, createPost, PHOTO_READY } from '../../lib/community';
+import { authErrorText, checkPostText, createPost, newPostId, PHOTO_READY } from '../../lib/community';
 import { t } from '../../lib/i18n';
 
 const MAX = 300;
@@ -27,6 +28,8 @@ export default function NewPostScreen() {
   const [imageUri, setImageUri] = useState(PHOTO_READY && typeof params.photo === 'string' ? params.photo : null);
   const [sessionId, setSessionId] = useState(() => (fromForest ? (recent[0]?.id ?? null) : null));
   const [busy, setBusy] = useState(false);
+  // この画面からの投稿は1つだけ（送り直しても同じ投稿になる）
+  const postId = useRef(null);
 
   const session = recent.find((s) => s.id === sessionId);
 
@@ -74,7 +77,8 @@ export default function NewPostScreen() {
     if (err) return Alert.alert(err);
     setBusy(true);
     try {
-      await createPost({ text, imageUri, session, subjects, materials, nickname: settings.nickname });
+      postId.current ??= newPostId();
+      await createPost({ text, imageUri, session, subjects, materials, nickname: settings.nickname, postId: postId.current });
       router.back();
     } catch (e) {
       console.warn('createPost failed', e?.code, e?.message);

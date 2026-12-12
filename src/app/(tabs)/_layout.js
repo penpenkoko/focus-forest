@@ -52,7 +52,7 @@ export default function TabLayout() {
       <Tabs.Screen name="calendar" options={{ title: t('カレンダー', 'Calendar'), tabBarIcon: icon('calendar') }} />
       <Tabs.Screen name="stats" options={{ title: t('記録', 'Goals'), tabBarIcon: icon('stats-chart') }} />
       <Tabs.Screen name="forest" options={{ title: t('森', 'Forest'), tabBarIcon: icon('leaf') }} />
-      <Tabs.Screen name="everyone" options={{ title: t('みんな', 'Community'), tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="everyone" options={{ title: t('みんな', 'Social'), tabBarIcon: icon('people') }} />
       <Tabs.Screen name="settings" options={{ title: t('設定', 'Settings'), tabBarIcon: icon('settings') }} />
     </Tabs>
   );

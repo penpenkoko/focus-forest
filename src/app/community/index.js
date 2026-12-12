@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../../lib/i18n';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import { ErrorBox, PostItem, usePostActions } from '../../components/CommunityParts';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -60,28 +61,37 @@ export function CommunityBody({ header }) {
 
 // ---- タイムライン ----
 
+const PAGE = 60;
+
 function Timeline() {
   const { settings } = useStudy();
   const [posts, setPosts] = useState(null);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all'); // 'all' | 'mine'
+  const [max, setMax] = useState(PAGE); // 読みこむ数（「もっと見る」で増やす）
   const { liked, toggleLike, more, me } = usePostActions(setPosts);
   const blocked = settings.blockedForests ?? [];
 
   // 新しい投稿はリアルタイムで流れてくる
+  // 「自分の投稿」は、自分の投稿だけをサーバーから読む（ほかの人の投稿が多くても出てくるように）
+  const mineId = filter === 'mine' ? me : null;
   useEffect(() => {
+    if (filter === 'mine' && !mineId) return;
     return listenTimeline(
       (rows) => {
         setError(null);
         setPosts(rows);
       },
-      (e) => setError(e.message)
+      (e) => setError(e.message),
+      max,
+      mineId
     );
-  }, []);
+  }, [max, filter, mineId]);
 
   if (error) return <ErrorBox text={error} />;
   if (!posts) return <ActivityIndicator style={{ marginTop: 40 }} color={colors.accent} />;
-  const shown = posts.filter((p) => !blocked.includes(p.user_id) && (filter === 'all' || p.user_id === me));
+  const hidden = settings.hiddenPosts ?? [];
+  const shown = posts.filter((p) => !blocked.includes(p.user_id) && !hidden.includes(p.id) && (filter === 'all' || p.user_id === me));
 
   return (
     <View>
@@ -98,7 +108,16 @@ function Timeline() {
           ['all', t('みんな', 'Everyone')],
           ['mine', t('自分の投稿', 'My post')],
         ].map(([k, label]) => (
-          <Pressable key={k} onPress={() => setFilter(k)} style={[styles.filter, filter === k && styles.filterOn]}>
+          <Pressable
+            key={k}
+            onPress={() => {
+              if (k === filter) return;
+              setPosts(null);
+              setMax(PAGE);
+              setFilter(k);
+            }}
+            style={[styles.filter, filter === k && styles.filterOn]}
+          >
             <Text style={[styles.filterText, filter === k && styles.filterTextOn]}>{label}</Text>
           </Pressable>
         ))}
@@ -122,6 +141,11 @@ function Timeline() {
           onOpen={() => router.push(`/community/post/${p.id}`)}
         />
       ))}
+      {posts.length >= max && (
+        <Pressable onPress={() => setMax((m) => m + PAGE)} style={({ pressed }) => [styles.moreBtn, pressed && { opacity: 0.6 }]}>
+          <Text style={styles.moreText}>{t('もっと見る', 'Show more')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -309,6 +333,8 @@ function ShareSettings() {
 
 
 const styles = StyleSheet.create({
+  moreBtn: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 24, marginTop: 4, marginBottom: 12 },
+  moreText: { color: colors.accent, fontSize: 15, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
   centerTitle: { fontSize: 18, fontWeight: '700', color: colors.text },

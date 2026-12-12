@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
@@ -8,7 +9,7 @@ import { SubjectBars } from '../../components/Charts';
 import SeedArt from '../../components/SeedArt';
 import { Field, KeyboardAwareScroll } from '../../components/KeyboardAware';
 import { colors, fonts } from '../../lib/theme';
-import { formatMinutes, minutesBySubject } from '../../lib/stats';
+import { formatMinutes, minutesBySubject, setsOf } from '../../lib/stats';
 import { dayIllustration } from '../../lib/calendar';
 import { formatClock } from '../../lib/goals';
 import { t } from '../../lib/i18n';
@@ -26,8 +27,10 @@ export default function DayScreen() {
   const title = t(`${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`, `${WEEKDAYS[d.getDay()]}, ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getDate()}`);
   const sessions = study.sessions.filter((s) => s.date === date).sort((a, b) => a.at - b.at);
   const minutes = sessions.reduce((sum, s) => sum + s.minutes, 0);
-  const ill = dayIllustration(sessions.length, settings.dailyGoal);
-  const achieved = sessions.length >= settings.dailyGoal;
+  // 途中で終えた記録は、時間だけ数える（カレンダーや目標と同じ数え方）
+  const sets = sessions.reduce((n, s) => n + setsOf(s), 0);
+  const ill = dayIllustration(sets, settings.dailyGoal);
+  const achieved = sets >= settings.dailyGoal;
 
   const removeSession = (s) => {
     Alert.alert(t('この記録を削除しますか？', 'Delete this record?'), '', [
@@ -43,11 +46,11 @@ export default function DayScreen() {
       <View style={styles.hero}>
         {ill.emoji ? <Text style={styles.heroEmoji}>{ill.emoji}</Text> : <SeedArt size={84} />}
         <Text style={styles.heroSets}>
-          {sessions.length} <Text style={styles.heroUnit}>{t('セット', 'sets')}</Text>
+          {sets} <Text style={styles.heroUnit}>{t('セット', 'sets')}</Text>
         </Text>
         <Text style={styles.heroMinutes}>{formatMinutes(minutes)}</Text>
         <Text style={[styles.heroGoal, { color: achieved ? colors.break : colors.sub }]}>
-          {achieved ? t('🎯 目標達成！', '🎯 Goal reached!') : t(`目標まであと ${settings.dailyGoal - sessions.length} セット`, `${settings.dailyGoal - sessions.length} sets to goal`)}
+          {achieved ? t('🎯 目標達成！', '🎯 Goal reached!') : t(`目標まであと ${settings.dailyGoal - sets} セット`, `${settings.dailyGoal - sets} ${settings.dailyGoal - sets === 1 ? 'set' : 'sets'} to goal`)}
         </Text>
       </View>
 

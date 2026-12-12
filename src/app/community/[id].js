@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useStudy } from '../../state/StudyContext';
@@ -46,8 +47,8 @@ export default function OtherForestScreen() {
         text: t('この森を通報', 'Report this forest'),
         onPress: () =>
           reportForest(id, 'inappropriate')
-            .then(() => Alert.alert('通報しました', t('確認して対応します。ありがとうございます', 'We will review it. Thank you.')))
-            .catch(() => Alert.alert('送れませんでした')),
+            .then(() => Alert.alert(t('通報しました', 'Reported'), t('確認して対応します。ありがとうございます', 'We will review it. Thank you.')))
+            .catch(() => Alert.alert(t('送れませんでした', 'Could not send'))),
       },
       {
         text: t('この人を表示しない', 'Hide this person'),

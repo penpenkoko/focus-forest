@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert } from '../../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,13 +41,13 @@ const TIME_OPTIONS = [
 
 // タップした花のカード：種類・花言葉・植えた日・その花を咲かせるまでに勉強した時間・名前
 function FlowerCard({ flower, index, minutes, onClose, onRename }) {
-  const t = getTreeType(flower.type);
+  const plant = getTreeType(flower.type);
   const [name, setName] = useState(flower.name ?? '');
   const [editing, setEditing] = useState(false);
   return (
     <View style={styles.flowerCard}>
       <View style={styles.flowerTop}>
-        <Text style={styles.flowerEmoji}>{t.emoji}</Text>
+        <Text style={styles.flowerEmoji}>{plant.emoji}</Text>
         <View style={{ flex: 1 }}>
           {editing ? (
             <TextInput
@@ -70,13 +71,13 @@ function FlowerCard({ flower, index, minutes, onClose, onRename }) {
           ) : (
             <Pressable onPress={() => setEditing(true)} style={styles.nameRow} hitSlop={6}>
               <Text style={styles.flowerName} numberOfLines={1}>
-                {flower.name || t.name}
+                {flower.name || plant.name}
               </Text>
               <Ionicons name="pencil" size={14} color={colors.sub} />
             </Pressable>
           )}
           <Text style={styles.flowerMeta}>
-            {flower.name ? `${t.name} · ` : ''}
+            {flower.name ? `${plant.name} · ` : ''}
             {getColor(flower.type, flower.color).rare ? '✨' : ''}
             {getColor(flower.type, flower.color).name} · {t(`${index + 1}本目`, `#${index + 1}`)} · {t(`${shortDate(flower.completedAt)} に植えた`, `planted ${shortDate(flower.completedAt)}`)}
           </Text>
@@ -88,14 +89,14 @@ function FlowerCard({ flower, index, minutes, onClose, onRename }) {
       <View style={styles.flowerStats}>
         <View style={styles.flowerStat}>
           <Text style={styles.flowerStatLabel}>{t('花言葉', 'Meaning')}</Text>
-          <Text style={styles.flowerStatValue}>「{t.meaning}」</Text>
+          <Text style={styles.flowerStatValue}>{t(`「${plant.meaning}」`, `"${plant.meaning}"`)}</Text>
         </View>
         <View style={styles.flowerStat}>
           <Text style={styles.flowerStatLabel}>{t('育てるまでの勉強', 'Study time to grow')}</Text>
           <Text style={styles.flowerStatValue}>{minutes > 0 ? hm(minutes) : '—'}</Text>
         </View>
       </View>
-      <Text style={styles.cheer}>{t.cheer}</Text>
+      <Text style={styles.cheer}>{plant.cheer}</Text>
     </View>
   );
 }

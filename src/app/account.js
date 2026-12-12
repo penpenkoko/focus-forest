@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../lib/i18n';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '../lib/alert';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
@@ -57,14 +58,17 @@ export default function AccountScreen() {
 
   // 別の端末でログインしたとき：サーバーのバックアップとこの端末の記録のどちらを使うか決める
   const restoreOrUpload = async (userEmail) => {
-    const remote = await downloadUserData().catch(() => null);
+    // 読みこみに失敗したときは「バックアップなし」とみなさない（この端末の記録で上書きして、消してしまうため）
+    const remote = await downloadUserData();
     const localCount = study.sessions.length;
     const remoteCount = remote?.data?.sessions?.length ?? 0;
     const applyRemote = () =>
       study.importData(
         JSON.stringify({ data: { ...remote.data, settings: { ...remote.data.settings, accountEmail: userEmail } } })
       );
+    // accountEmail を入れると自動バックアップが始まるので、どちらの記録を使うか決まってから入れる
     if (!remote || remoteCount === 0) {
+      updateSettings({ accountEmail: userEmail });
       await uploadUserData(localData()).catch(() => {});
       return done(t('ログインしました', 'Signed in'));
     }
@@ -83,6 +87,7 @@ export default function AccountScreen() {
       {
         text: t('この端末の記録', 'This device'),
         onPress: async () => {
+          updateSettings({ accountEmail: userEmail });
           await uploadUserData(localData()).catch(() => {});
           done(t('ログインしました', 'Signed in'));
         },
@@ -103,9 +108,14 @@ export default function AccountScreen() {
         done(t('登録しました', 'Account created'));
       } else {
         const res = await signIn(email, password);
-        updateSettings({ accountEmail: res.email });
+        try {
+          await restoreOrUpload(res.email);
+        } catch (e) {
+          // バックアップを確かめられなかったら、ログインをやめて元にもどす（サーバーの記録を守る）
+          await logout().catch(() => {});
+          throw e;
+        }
         setAccount({ loggedIn: true, email: res.email });
-        await restoreOrUpload(res.email);
       }
     } catch (e) {
       Alert.alert(mode === 'register' ? t('登録できませんでした', 'Could not sign up') : t('ログインできませんでした', 'Could not sign in'), authErrorText(e));
@@ -303,6 +313,11 @@ export default function AccountScreen() {
           <Pressable onPress={forgot} style={{ marginTop: 12, alignSelf: 'center' }} hitSlop={8}>
             <Text style={styles.link}>{t('パスワードを忘れたとき', 'Forgot password?')}</Text>
           </Pressable>
+        )}
+        {mode === 'login' && (
+          <Text style={styles.small}>
+            {t('ログインすると、ゲストのときに「みんな」へ出した投稿・コメント・森は消えます（この端末の勉強記録は消えません）', 'When you sign in, posts, comments and the forest you shared as a guest are removed (study records on this device are kept)')}
+          </Text>
         )}
         {mode === 'register' && (
           <Text style={styles.small}>{t('iPhoneのパスワード自動入力を使うと、強いパスワードを作って覚えてくれます', 'iPhone password AutoFill can create and remember a strong password for you')}</Text>

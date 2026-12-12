@@ -136,8 +136,15 @@ export function syncWidget(data) {
       });
     }
     // 日付が変わったら「今日」を0に戻す
-    const lastProps = extra.length ? extra[extra.length - 1].props : props;
-    extra.push({ date: midnight(), props: { ...lastProps, todaySets: 0 } });
+    // （タイマーが日付をまたぐときは、0時はまだ動いている表示のまま、終わったあとの表示も0にする）
+    const night = midnight();
+    const end = extra[0];
+    if (end && end.date > night) {
+      end.props = { ...end.props, todaySets: 0 };
+      extra.push({ date: night, props: { ...props, todaySets: 0 } });
+    } else {
+      extra.push({ date: night, props: { ...(end ? end.props : props), todaySets: 0 } });
+    }
     return extra;
   });
 

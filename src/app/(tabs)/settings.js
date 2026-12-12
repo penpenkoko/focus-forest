@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert } from '../../lib/alert';
+import { COMMUNITY_READY, unpublishForest } from '../../lib/community';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
@@ -24,7 +26,7 @@ export default function SettingsScreen() {
   const goPremium = () => router.push('/premium');
   const [soundOpen, setSoundOpen] = useState(false);
 
-  const timerBusy = study.timer.status === 'running' || study.timer.status === 'paused';
+  const timerBusy = ['running', 'paused', 'needsWater'].includes(study.timer.status);
   const setTime = (patch) => {
     if (timerBusy) {
       Alert.alert(t('タイマーの途中です', 'The timer is running'), t('リセットしてから時間を変えてください', 'Reset the timer before changing times'));
@@ -44,9 +46,17 @@ export default function SettingsScreen() {
   };
 
   const confirmReset = () => {
-    Alert.alert(t('すべての記録を消しますか？', 'Delete all records?'), t('勉強記録・森・設定がすべて消えます。元に戻せません。', 'All study records, your forest and settings will be deleted. This cannot be undone.'), [
+    Alert.alert(t('すべての記録を消しますか？', 'Delete all records?'), t('勉強記録・森・設定がすべて消えます。元に戻せません。\n「みんな」に投稿したものは残ります（「アカウント」の画面から消せます）。', 'All study records, your forest and settings will be deleted. This cannot be undone.\nYour community posts stay (you can delete them from the Account screen).'), [
       { text: t('キャンセル', 'Cancel'), style: 'cancel' },
-      { text: t('消す', 'Delete'), style: 'destructive', onPress: study.resetAll },
+      {
+        text: t('消す', 'Delete'),
+        style: 'destructive',
+        onPress: () => {
+          // 公開していた森は、中身がなくなるのでサーバーからも消す
+          if (COMMUNITY_READY && settings.shareForest) unpublishForest().catch(() => {});
+          study.resetAll();
+        },
+      },
     ]);
   };
 
@@ -205,7 +215,7 @@ export default function SettingsScreen() {
         />
         <Row label={t('購入を復元', 'Restore purchase')} onPress={restore} right={<Ionicons name="refresh" size={18} color={colors.faint} />} last={!IS_TEST_PURCHASE} />
         {IS_TEST_PURCHASE && premium && (
-          <Row label="[開発用] プレミアムを解除" onPress={() => study.setPremium(false)} last />
+          <Row label={t('[開発用] プレミアムを解除', '[Dev] Turn Premium off')} onPress={() => study.setPremium(false)} last />
         )}
       </Card>
 
@@ -235,6 +245,16 @@ export default function SettingsScreen() {
   );
 }
 
+// Web 版には「共有」がないブラウザもあるので、ファイルとして保存する
+function saveFileOnWeb(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // データのバックアップ（機種変更のときなどに使う）
 function BackupCard() {
   const { exportData, importData, exportCsv } = useStudy();
@@ -243,6 +263,7 @@ function BackupCard() {
 
   const share = async () => {
     try {
+      if (Platform.OS === 'web') return saveFileOnWeb('focus-forest-backup.json', exportData(), 'application/json');
       await Share.share({ message: exportData() });
     } catch {
       Alert.alert(t('書き出せませんでした', 'Export failed'));
@@ -251,6 +272,8 @@ function BackupCard() {
 
   const shareCsv = async () => {
     try {
+      // 先頭の \ufeff は、Excel で日本語が文字化けしないためのしるし
+      if (Platform.OS === 'web') return saveFileOnWeb('focus-forest-records.csv', `\ufeff${exportCsv()}`, 'text/csv');
       await Share.share({ message: exportCsv() });
     } catch {
       Alert.alert(t('書き出せませんでした', 'Export failed'));

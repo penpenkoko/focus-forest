@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { createElement, useState } from 'react';
+import { Platform, StyleSheet, Text } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { useStudy } from '../state/StudyContext';
@@ -7,7 +7,8 @@ import { Button, Card, Row, Stepper } from '../components/ui';
 import { Field, KeyboardAwareScroll } from '../components/KeyboardAware';
 import { colors } from '../lib/theme';
 import { dayKey } from '../lib/stats';
-import { t } from '../lib/i18n';
+import { getLang, t } from '../lib/i18n';
+import { Alert } from '../lib/alert';
 
 export default function ExamScreen() {
   const { exam, setExam } = useStudy();
@@ -57,21 +58,35 @@ export default function ExamScreen() {
       </Card>
 
       <Card title={t('日付', 'Date')}>
-        <DateTimePicker
-          value={date}
-          mode="date"
-          display="inline"
-          minimumDate={new Date()}
-          locale="ja-JP"
-          accentColor={colors.work}
-          onChange={(_, d) => d && setDate(d)}
-        />
+        {Platform.OS === 'web' ? (
+          // Web 版には iPhone のカレンダーがないので、ブラウザの日付入力を使う
+          createElement('input', {
+            type: 'date',
+            value: dayKey(date),
+            min: dayKey(),
+            onChange: (e) => {
+              const d = new Date(`${e.target.value}T00:00:00`);
+              if (!Number.isNaN(d.getTime())) setDate(d);
+            },
+            style: { fontSize: 17, padding: 10, borderRadius: 10, border: `1px solid ${colors.border}`, color: colors.text, backgroundColor: colors.bg, fontFamily: 'inherit' },
+          })
+        ) : (
+          <DateTimePicker
+            value={date}
+            mode="date"
+            display="inline"
+            minimumDate={new Date()}
+            locale={getLang() === 'en' ? 'en-US' : 'ja-JP'}
+            accentColor={colors.work}
+            onChange={(_, d) => d && setDate(d)}
+          />
+        )}
       </Card>
 
       <Card title={t('目標の勉強時間', 'Target study time')}>
         <Row
           label={t('本番までに', 'By the big day')}
-          right={<Stepper value={targetHours} min={1} max={500} step={5} unit={t('時間', 'h')} onChange={setTargetHours} />}
+          right={<Stepper value={targetHours} min={1} max={500} step={5} snap unit={t('時間', 'h')} onChange={setTargetHours} />}
           last
         />
         <Text style={styles.hint}>
