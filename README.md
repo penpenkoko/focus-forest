@@ -5,7 +5,6 @@
 
 ![画面のようす](docs/screenshots/overview.png)
 
-- Web 版デモ: https://focus-forest-157r7.web.app
 - 対応: iOS / Android（Expo）・Web
 
 ## 主な機能
